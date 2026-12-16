@@ -1,0 +1,89 @@
+.app {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 20px;
+}
+
+.app header {
+  margin-bottom: 32px;
+}
+
+.app h1 {
+  margin: 0 0 8px;
+}
+
+.app section {
+  padding: 24px;
+  background: white;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  margin: 12px;
+}
+
+.calendar-scroll {
+  max-height: 600px;
+  overflow-x: auto;
+}
+
+.calendar-grid {
+  min-width: 764px;
+}
+
+.weekday-headings,
+.calendar-body {
+  display: grid;
+  grid-template-columns: 64px repeat(7, minmax(0, 1fr));
+}
+
+.weekday-headings {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: white;
+  border-bottom: 1px solid #d1d5db;
+}
+
+.weekday-headings > * {
+  margin: 0;
+  padding: 12px 4px;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+.calendar-body {
+  margin-bottom: 24px;
+}
+
+.time-labels {
+  position: relative;
+  font-size: 0.75rem;
+}
+
+.time-label {
+  height: 60px;
+  padding-right: 8px;
+  text-align: right;
+}
+
+.end-time {
+  position: absolute;
+  top: 100%;
+  right: 8px;
+}
+
+.day-column {
+  height: 1440px;
+  border-left: 1px solid #d1d5db;
+  border-bottom: 1px solid #d1d5db;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 59px,
+      #d1d5db 59px 60px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0 14px,
+      #edf0f3 14px 15px
+    );
+}
