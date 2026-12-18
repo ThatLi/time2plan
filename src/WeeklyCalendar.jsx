@@ -28,12 +28,14 @@ function getPointerSlot(event) {
  * @param activities the sample activity being displayed
  * @param onCreateActivity the function to add new activities
  * @param onRenameActivity the function to rename activities
+ * @param onEraseActivityTime the function to erase activities' intervals
  */
 function WeeklyCalendar({ 
         heading, 
         activities, 
         onCreateActivity,
         onRenameActivity,
+        onEraseActivityTime,
     }) {
     const [selectedDate, setSelectedDate] = useState(getTodayDateKey) // lazy initializer
     const days = getWeekDays(selectedDate)
@@ -51,8 +53,22 @@ function WeeklyCalendar({
     const selectedActivity =
         activities.find((activity) => activity.id === selectedActivityId) ?? null
 
+    const [mode, setMode] = useState('add')
+
+    function changeMode(nextMode) {
+        cancelSelection()
+        setMode(nextMode)
+    }
+
     function startSelection(event, date) {
         if (event.button !== 0 || !event.isPrimary) return
+
+        if (
+            mode === 'erase' &&
+            (!selectedActivity || selectedActivity.date !== date)
+        ) {
+            return
+        }
 
         setActivityName('')
         const slot = getPointerSlot(event)
@@ -63,6 +79,8 @@ function WeeklyCalendar({
             date,
             anchorSlot: slot,
             focusSlot: slot,
+            mode,
+            activityId: mode === 'erase' ? selectedActivity.id : null,
         })
     }
 
@@ -79,8 +97,20 @@ function WeeklyCalendar({
     function finishSelection(event) {
         if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
 
-        updateSelection(event)
+        const focusSlot = getPointerSlot(event)
         event.currentTarget.releasePointerCapture(event.pointerId)
+
+        if (!draft) return
+
+        if (draft.mode === 'erase') {
+            const erased = getSelectionInterval(draft.anchorSlot, focusSlot)
+
+            onEraseActivityTime(draft.activityId, draft.date, erased)
+            cancelSelection()
+            setSelectedActivityId(null)
+        } else {
+            setDraft({ ...draft, focusSlot })
+        }
     }
 
     function cancelSelection() {
@@ -92,7 +122,7 @@ function WeeklyCalendar({
         event.preventDefault()
 
         const name = activityName.trim()
-        if (!draft || !name) return
+        if (!draft || draft.mode !== 'add' || !name) return
 
         onCreateActivity({
             name,
@@ -117,6 +147,31 @@ function WeeklyCalendar({
     return (
         <section aria-labelledby="calendar-heading">
             <h2 id="calendar-heading">{heading}</h2>
+
+            <div role="group" aria-label="Calendar mode">
+                <button
+                    type="button"
+                    aria-pressed={mode === 'add'}
+                    onClick={() => changeMode('add')}
+                >
+                    Add
+                </button>
+
+                <button
+                    type="button"
+                    aria-pressed={mode === 'erase'}
+                    onClick={() => changeMode('erase')}
+                >
+                    Erase
+                </button>
+            </div>
+
+            <p>
+                {mode === 'add'
+                    ? 'Add mode: drag to select time for a new activity.'
+                    : 'Erase mode: click an activity name, then drag on its date to erase time.'}
+            </p>
+
             <div className="calendar-navigation">
                 <button
                     type="button"
@@ -228,7 +283,11 @@ function WeeklyCalendar({
 
                                 {draft?.date === day.date && (
                                     <div
-                                        className="selection-preview"
+                                        className={
+                                            draft.mode === 'erase'
+                                                ? 'selection-preview erase-preview'
+                                                : 'selection-preview'
+                                        }
                                         style={{
                                             top: draftInterval.startMinutes,
                                             height: 
@@ -282,7 +341,7 @@ function WeeklyCalendar({
                 </form>
             )}
 
-            {draft && (
+            {draft?.mode === 'add' && (
                 <form className="activity-form" onSubmit={submitActivity}>
                     <p>
                         New activity on <time dateTime={draft.date}>{draft.date}</time>

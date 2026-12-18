@@ -156,3 +156,8 @@
   background: rgb(37 99 235 / 20%);
   pointer-events: none;
 }
+
+.erase-preview {
+  border-color: #b91c1c;
+  background: rgb(185 28 28 / 20%);
+}

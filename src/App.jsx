@@ -1,4 +1,5 @@
 import WeeklyCalendar from './WeeklyCalendar'
+import { subtractInterval } from './calendarIntervals.js'
 import { useState } from 'react'
 import './App.css'
 
@@ -37,6 +38,24 @@ function App() {
     )
   }
 
+  function eraseActivityTime(activityId, date, erased) {
+    const splitId = crypto.randomUUID()
+
+    setActivities((current) => 
+      current.flatMap((activity) => {
+        if (activity.id !== activityId || activity.date !== date) {
+          return [activity]
+        }
+
+        return subtractInterval(activity, erased).map((interval, index) => ({
+          ...activity,
+          ...interval,
+          id: index === 0 ? activity.id : splitId,
+        }))
+      })
+    )
+  }
+
   return (
     <main className="app">
       <header>
@@ -49,6 +68,7 @@ function App() {
         activities={activities}
         onCreateActivity={addActivity}
         onRenameActivity={renameActivity}
+        onEraseActivityTime={eraseActivityTime}
       />
 
       <section aria-labelledby="test-heading">
