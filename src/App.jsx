@@ -24,6 +24,19 @@ function App() {
     setActivities((current) => [...current, activity])
   }
 
+  function renameActivity(activityId, newName) {
+    const name = newName.trim()
+    if (!name) return
+
+    setActivities((current) =>
+      current.map((activity) =>
+        activity.id === activityId
+          ? { ...activity, name }
+          : activity
+      )
+    )
+  }
+
   return (
     <main className="app">
       <header>
@@ -35,6 +48,7 @@ function App() {
         heading="Calendar" 
         activities={activities}
         onCreateActivity={addActivity}
+        onRenameActivity={renameActivity}
       />
 
       <section aria-labelledby="test-heading">

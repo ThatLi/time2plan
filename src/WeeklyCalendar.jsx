@@ -27,8 +27,14 @@ function getPointerSlot(event) {
  * @param heading    the name of the heading shown at the top
  * @param activities the sample activity being displayed
  * @param onCreateActivity the function to add new activities
+ * @param onRenameActivity the function to rename activities
  */
-function WeeklyCalendar({ heading, activities, onCreateActivity }) {
+function WeeklyCalendar({ 
+        heading, 
+        activities, 
+        onCreateActivity,
+        onRenameActivity,
+    }) {
     const [selectedDate, setSelectedDate] = useState(getTodayDateKey) // lazy initializer
     const days = getWeekDays(selectedDate)
 
@@ -39,8 +45,9 @@ function WeeklyCalendar({ heading, activities, onCreateActivity }) {
 
     const [activityName, setActivityName] = useState('')
 
-    const [selectedActivityId, setSelectedActivityId] = useState(null)
+    const [editedName, setEditedName] = useState('')
 
+    const [selectedActivityId, setSelectedActivityId] = useState(null)
     const selectedActivity =
         activities.find((activity) => activity.id === selectedActivityId) ?? null
 
@@ -95,6 +102,16 @@ function WeeklyCalendar({ heading, activities, onCreateActivity }) {
         })
 
         cancelSelection()
+    }
+
+    function submitRename(event) {
+        event.preventDefault()
+
+        const name = editedName.trim()
+        if (!selectedActivity || !name) return
+
+        onRenameActivity(selectedActivity.id, name)
+        setEditedName(name)
     }
 
     return (
@@ -201,6 +218,7 @@ function WeeklyCalendar({ heading, activities, onCreateActivity }) {
                                                 onClick={() => {
                                                     cancelSelection()
                                                     setSelectedActivityId(activity.id)
+                                                    setEditedName(activity.name)
                                                 }}
                                             >
                                                 {activity.name}
@@ -225,14 +243,35 @@ function WeeklyCalendar({ heading, activities, onCreateActivity }) {
             </div>
 
             {selectedActivity && (
-                <div className="selected-activity">
+                <form className="activity-form" onSubmit={submitRename}>
                     <p>
                         Selected: <strong>{selectedActivity.name}</strong>
-                        {' - '}
+                        {' — '}
                         <time dateTime={selectedActivity.date}>
                             {selectedActivity.date}
                         </time>
                     </p>
+
+                    <label>
+                        Edit name:{' '}
+                        <input 
+                            type="text"
+                            value={editedName}
+                            onChange={(event) => setEditedName(event.target.value)}
+                            required
+                        />
+                    </label>
+
+                    <button type="submit" disabled={!editedName.trim()}>
+                        Save name
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => setEditedName(selectedActivity.name)}
+                    >
+                        Discard edits
+                    </button>
 
                     <button
                         type="button"
@@ -240,7 +279,7 @@ function WeeklyCalendar({ heading, activities, onCreateActivity }) {
                     >
                         Clear selection
                     </button>
-                </div>
+                </form>
             )}
 
             {draft && (
