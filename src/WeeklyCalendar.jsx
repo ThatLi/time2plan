@@ -20,6 +20,25 @@ function WeeklyCalendar({ heading }) {
     return (
         <section aria-labelledby="calendar-heading">
             <h2 id="calendar-heading">{heading}</h2>
+            <div className="calendar-navigation">
+                <button
+                    type="button"
+                    onClick={() => {
+                        setSelectedDate((current) => shiftDate(current, -7))
+                    }}
+                >
+                    Previous Week
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => {
+                        setSelectedDate((current) => shiftDate(current, 7))
+                    }}
+                >
+                    Next Week
+                </button>
+            </div>
             <div className="calendar-scroll">
                 <div className="calendar-grid">
                     <div className="weekday-headings">
