@@ -49,6 +49,21 @@ function WeeklyCalendar({ heading }) {
                 >
                     Next Week
                 </button>
+
+                <label>
+                    Go to date:{' '}
+                    <input
+                        type="date"
+                        value={selectedDate}
+                        onChange={(event) => {
+                            const input = event.target
+
+                            if (input.value && input.validity.valid) {
+                                setSelectedDate(input.value)
+                            }
+                        }}
+                    />
+                </label>
             </div>
             <div className="calendar-scroll">
                 <div className="calendar-grid">
