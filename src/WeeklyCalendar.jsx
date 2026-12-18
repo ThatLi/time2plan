@@ -39,6 +39,11 @@ function WeeklyCalendar({ heading, activities, onCreateActivity }) {
 
     const [activityName, setActivityName] = useState('')
 
+    const [selectedActivityId, setSelectedActivityId] = useState(null)
+
+    const selectedActivity =
+        activities.find((activity) => activity.id === selectedActivityId) ?? null
+
     function startSelection(event, date) {
         if (event.button !== 0 || !event.isPrimary) return
 
@@ -174,7 +179,11 @@ function WeeklyCalendar({ heading, activities, onCreateActivity }) {
                                         .filter((activity) => activity.date === day.date)
                                         .map((activity, index, dayActivities) =>
                                         <div 
-                                            className="activity"
+                                            className={
+                                                selectedActivityId === activity.id
+                                                    ? 'activity activity-selected'
+                                                    : 'activity'
+                                            }
                                             key={activity.id}
                                             title={activity.name}
                                             style={{
@@ -184,9 +193,21 @@ function WeeklyCalendar({ heading, activities, onCreateActivity }) {
                                                 width: `calc(${100 / dayActivities.length}% - 4px)`,
                                             }}
                                         >
-                                            {activity.name}
+                                            <button
+                                                type="button"
+                                                className="activity-name"
+                                                aria-pressed={selectedActivityId === activity.id}
+                                                onPointerDown={(event) => event.stopPropagation()}
+                                                onClick={() => {
+                                                    cancelSelection()
+                                                    setSelectedActivityId(activity.id)
+                                                }}
+                                            >
+                                                {activity.name}
+                                            </button>
                                         </div>)
                                 }
+
                                 {draft?.date === day.date && (
                                     <div
                                         className="selection-preview"
@@ -202,6 +223,25 @@ function WeeklyCalendar({ heading, activities, onCreateActivity }) {
                     </div>
                 </div>
             </div>
+
+            {selectedActivity && (
+                <div className="selected-activity">
+                    <p>
+                        Selected: <strong>{selectedActivity.name}</strong>
+                        {' - '}
+                        <time dateTime={selectedActivity.date}>
+                            {selectedActivity.date}
+                        </time>
+                    </p>
+
+                    <button
+                        type="button"
+                        onClick={() => setSelectedActivityId(null)}
+                    >
+                        Clear selection
+                    </button>
+                </div>
+            )}
 
             {draft && (
                 <form className="activity-form" onSubmit={submitActivity}>
