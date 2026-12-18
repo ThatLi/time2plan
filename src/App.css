@@ -105,6 +105,19 @@
   text-align: center;
 }
 
+.activity-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.activity-form p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .calendar-navigation {
   display: flex;
   flex-wrap: wrap;

@@ -1,4 +1,5 @@
 import WeeklyCalendar from './WeeklyCalendar'
+import { useState } from 'react'
 import './App.css'
 
 const sampleActivities = [
@@ -12,6 +13,17 @@ const sampleActivities = [
 ]
 
 function App() {
+  const [activities, setActivities] = useState(sampleActivities)
+
+  function addActivity(details) {
+    const activity = {
+      ...details,
+      id: crypto.randomUUID(),
+    }
+
+    setActivities((current) => [...current, activity])
+  }
+
   return (
     <main className="app">
       <header>
@@ -21,7 +33,8 @@ function App() {
 
       <WeeklyCalendar 
         heading="Calendar" 
-        activities={sampleActivities}
+        activities={activities}
+        onCreateActivity={addActivity}
       />
 
       <section aria-labelledby="test-heading">

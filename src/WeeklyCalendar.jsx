@@ -26,8 +26,9 @@ function getPointerSlot(event) {
  * 
  * @param heading    the name of the heading shown at the top
  * @param activities the sample activity being displayed
+ * @param onCreateActivity the function to add new activities
  */
-function WeeklyCalendar({ heading, activities }) {
+function WeeklyCalendar({ heading, activities, onCreateActivity }) {
     const [selectedDate, setSelectedDate] = useState(getTodayDateKey) // lazy initializer
     const days = getWeekDays(selectedDate)
 
@@ -36,9 +37,12 @@ function WeeklyCalendar({ heading, activities }) {
         ? getSelectionInterval(draft.anchorSlot, draft.focusSlot)
         : null
 
+    const [activityName, setActivityName] = useState('')
+
     function startSelection(event, date) {
         if (event.button !== 0 || !event.isPrimary) return
 
+        setActivityName('')
         const slot = getPointerSlot(event)
 
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -65,6 +69,27 @@ function WeeklyCalendar({ heading, activities }) {
 
         updateSelection(event)
         event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+
+    function cancelSelection() {
+        setDraft(null)
+        setActivityName('')
+    }
+
+    function submitActivity(event) {
+        event.preventDefault()
+
+        const name = activityName.trim()
+        if (!draft || !name) return
+
+        onCreateActivity({
+            name,
+            date: draft.date,
+            startMinutes: draftInterval.startMinutes,
+            endMinutes: draftInterval.endMinutes,
+        })
+
+        cancelSelection()
     }
 
     return (
@@ -174,6 +199,33 @@ function WeeklyCalendar({ heading, activities }) {
                     </div>
                 </div>
             </div>
+            {draft && (
+                <form className="activity-form" onSubmit={submitActivity}>
+                    <p>
+                        New activity on <time dateTime={draft.date}>{draft.date}</time>
+                    </p>
+
+                    <label>
+                        Activity name:{' '}
+                        <input 
+                            type="text"
+                            value={activityName}
+                            onChange={(event) => setActivityName(event.target.value)}
+                            required
+                        />
+                    </label>
+
+                    <button type="submit" disabled={!activityName.trim()}>
+                        Add activity
+                    </button>
+
+                    <button type="button" onClick={cancelSelection}>
+                        Cancel
+                    </button>
+
+                    <p>Activities are kept only until this page is reloaded</p>
+                </form>
+            )}
         </section>
     )
 }
