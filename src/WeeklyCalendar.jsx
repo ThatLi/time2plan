@@ -1,5 +1,9 @@
 import { useState } from 'react'
-import { getWeekDays, shiftDate } from "./calendarDates.js"
+import { 
+    getWeekDays, 
+    shiftDate,
+    getTodayDateKey,
+} from "./calendarDates.js"
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour)
 
@@ -14,7 +18,7 @@ const sampleActivities = [
 ]
 
 function WeeklyCalendar({ heading }) {
-    const [selectedDate, setSelectedDate] = useState('2026-12-18')
+    const [selectedDate, setSelectedDate] = useState(getTodayDateKey) // lazy initializer
     const days = getWeekDays(selectedDate)
 
     return (
@@ -28,6 +32,13 @@ function WeeklyCalendar({ heading }) {
                     }}
                 >
                     Previous Week
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => setSelectedDate(getTodayDateKey())}
+                >
+                    Today
                 </button>
 
                 <button

@@ -44,3 +44,7 @@ export function shiftDate(dateKey, numberOfDays) {
 
     return formatDateKey(date)
 }
+
+export function getTodayDateKey() {
+    return formatDateKey(new Date())
+}
