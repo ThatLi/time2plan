@@ -172,13 +172,16 @@ function WeeklyCalendar({ heading, activities, onCreateActivity }) {
                                 {
                                     activities
                                         .filter((activity) => activity.date === day.date)
-                                        .map((activity) =>
+                                        .map((activity, index, dayActivities) =>
                                         <div 
                                             className="activity"
                                             key={activity.id}
+                                            title={activity.name}
                                             style={{
                                                 top: activity.startMinutes,
                                                 height: activity.endMinutes - activity.startMinutes,
+                                                left: `calc(${(index / dayActivities.length) * 100}% + 2px)`,
+                                                width: `calc(${100 / dayActivities.length}% - 4px)`,
                                             }}
                                         >
                                             {activity.name}
@@ -199,6 +202,7 @@ function WeeklyCalendar({ heading, activities, onCreateActivity }) {
                     </div>
                 </div>
             </div>
+
             {draft && (
                 <form className="activity-form" onSubmit={submitActivity}>
                     <p>

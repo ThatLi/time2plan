@@ -93,8 +93,6 @@
 
 .activity {
   position: absolute;
-  left: 4px;
-  right: 4px;
   padding: 4px;
   overflow: hidden;
   border: 1px solid #93c5fd;
