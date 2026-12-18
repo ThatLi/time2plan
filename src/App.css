@@ -87,6 +87,8 @@
       #edf0f3 14px 15px
     );
   position: relative;
+  touch-action: none;
+  user-select: none;
 }
 
 .activity {
@@ -108,4 +110,12 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 16px;
+}
+
+.selection-preview {
+  position: absolute;
+  inset-inline: 0;
+  border: 1px solid #2563eb;
+  background: rgb(37 99 235 / 20%);
+  pointer-events: none;
 }

@@ -4,8 +4,22 @@ import {
     shiftDate,
     getTodayDateKey,
 } from "./calendarDates.js"
+import {
+    getSlotAtPosition,
+    getSelectionInterval,
+} from "./calendarSelection.js"
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour)
+
+function getPointerSlot(event) {
+    const column = event.currentTarget
+    const bounds = column.getBoundingClientRect()
+
+    return getSlotAtPosition(
+        event.clientY - bounds.top, // get vertical position
+        column.clientHeight,
+    )
+}
 
 /**
  * Render the selected weekly calendar and handle date navigation.
@@ -16,6 +30,42 @@ const hours = Array.from({ length: 24 }, (_, hour) => hour)
 function WeeklyCalendar({ heading, activities }) {
     const [selectedDate, setSelectedDate] = useState(getTodayDateKey) // lazy initializer
     const days = getWeekDays(selectedDate)
+
+    const [draft, setDraft] = useState(null)
+    const draftInterval = draft
+        ? getSelectionInterval(draft.anchorSlot, draft.focusSlot)
+        : null
+
+    function startSelection(event, date) {
+        if (event.button !== 0 || !event.isPrimary) return
+
+        const slot = getPointerSlot(event)
+
+        event.currentTarget.setPointerCapture(event.pointerId)
+
+        setDraft({
+            date,
+            anchorSlot: slot,
+            focusSlot: slot,
+        })
+    }
+
+    function updateSelection(event) {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+
+        const slot = getPointerSlot(event)
+
+        setDraft((current) =>
+            current ? {...current, focusSlot: slot } : current
+        )
+    }
+
+    function finishSelection(event) {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+
+        updateSelection(event)
+        event.currentTarget.releasePointerCapture(event.pointerId)
+    }
 
     return (
         <section aria-labelledby="calendar-heading">
@@ -86,7 +136,14 @@ function WeeklyCalendar({ heading, activities }) {
                         </div>
 
                         {days.map((day) => (
-                            <div className="day-column" key={day.date}>
+                            <div 
+                                className="day-column" 
+                                key={day.date}
+                                onPointerDown={(event) => startSelection(event, day.date)}
+                                onPointerMove={updateSelection}
+                                onPointerUp={finishSelection}
+                                onPointerCancel={() => setDraft(null)}
+                            >
                                 {
                                     activities
                                         .filter((activity) => activity.date === day.date)
@@ -102,6 +159,16 @@ function WeeklyCalendar({ heading, activities }) {
                                             {activity.name}
                                         </div>)
                                 }
+                                {draft?.date === day.date && (
+                                    <div
+                                        className="selection-preview"
+                                        style={{
+                                            top: draftInterval.startMinutes,
+                                            height: 
+                                                draftInterval.endMinutes - draftInterval.startMinutes,
+                                        }}
+                                    />
+                                )}
                             </div>
                         ))}
                     </div>
