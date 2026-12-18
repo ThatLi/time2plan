@@ -161,3 +161,21 @@
   border-color: #b91c1c;
   background: rgb(185 28 28 / 20%);
 }
+
+.resize-handle {
+  position: absolute;
+  left: 25%;
+  right: 25%;
+  height: 4px;
+  background: #1d4ed8;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.resize-start {
+  top: 0;
+}
+
+.resize-end {
+  bottom: 0;
+}

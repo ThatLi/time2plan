@@ -1,5 +1,8 @@
 import WeeklyCalendar from './WeeklyCalendar'
-import { subtractInterval } from './calendarIntervals.js'
+import { 
+  subtractInterval, 
+  resizeInterval
+} from './calendarIntervals.js'
 import { useState } from 'react'
 import './App.css'
 
@@ -56,6 +59,16 @@ function App() {
     )
   }
 
+  function resizeActivity(activityId, boundary, minutes) {
+    setActivities((current) =>
+      current.map((activity) =>
+        activity.id === activityId
+          ? resizeInterval(activity, boundary, minutes)
+          : activity
+      )
+    )
+  }
+
   return (
     <main className="app">
       <header>
@@ -69,6 +82,7 @@ function App() {
         onCreateActivity={addActivity}
         onRenameActivity={renameActivity}
         onEraseActivityTime={eraseActivityTime}
+        onResizeActivity={resizeActivity}
       />
 
       <section aria-labelledby="test-heading">

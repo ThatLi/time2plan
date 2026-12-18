@@ -4,6 +4,7 @@ import {
     shiftDate,
     getTodayDateKey,
 } from "./calendarDates.js"
+import { resizeInterval } from './calendarIntervals.js'
 import {
     getSlotAtPosition,
     getSelectionInterval,
@@ -21,22 +22,31 @@ function getPointerSlot(event) {
     )
 }
 
+// Returns unsnapped minutes from the top of the column
+function getPointerMinutes(event, column = event.currentTarget) {
+    const bounds = column.getBoundingClientRect()
+
+    return ((event.clientY - bounds.top) / column.clientHeight * 1440)
+}
+
 /**
- * Render the selected weekly calendar and handle date navigation.
+ * Render the selected weekly calendar.
  * 
  * @param heading    the name of the heading shown at the top
  * @param activities the sample activity being displayed
  * @param onCreateActivity the function to add new activities
  * @param onRenameActivity the function to rename activities
  * @param onEraseActivityTime the function to erase activities' intervals
+ * @param onResizeActivity the function to resize activities' intervals
  */
 function WeeklyCalendar({ 
-        heading, 
-        activities, 
-        onCreateActivity,
-        onRenameActivity,
-        onEraseActivityTime,
-    }) {
+    heading, 
+    activities, 
+    onCreateActivity,
+    onRenameActivity,
+    onEraseActivityTime,
+    onResizeActivity,
+}) {
     const [selectedDate, setSelectedDate] = useState(getTodayDateKey) // lazy initializer
     const days = getWeekDays(selectedDate)
 
@@ -54,6 +64,8 @@ function WeeklyCalendar({
         activities.find((activity) => activity.id === selectedActivityId) ?? null
 
     const [mode, setMode] = useState('add')
+
+    const [resizeDraft, setResizeDraft] = useState(null)
 
     function changeMode(nextMode) {
         cancelSelection()
@@ -87,6 +99,16 @@ function WeeklyCalendar({
     function updateSelection(event) {
         if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
 
+        if (resizeDraft) {
+            const minutes =
+                getPointerMinutes(event) - resizeDraft.pointerOffset
+
+            setResizeDraft((current) =>
+                current ? { ...current, minutes } : current
+            )
+            return
+        }
+
         const slot = getPointerSlot(event)
 
         setDraft((current) =>
@@ -96,6 +118,22 @@ function WeeklyCalendar({
 
     function finishSelection(event) {
         if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+
+        if (resizeDraft) {
+            const minutes =
+                getPointerMinutes(event) - resizeDraft.pointerOffset
+
+            event.currentTarget.releasePointerCapture(event.pointerId)
+
+            onResizeActivity(
+                resizeDraft.activity.id,
+                resizeDraft.boundary,
+                minutes
+            )
+
+            setResizeDraft(null)
+            return
+        }
 
         const focusSlot = getPointerSlot(event)
         event.currentTarget.releasePointerCapture(event.pointerId)
@@ -142,6 +180,39 @@ function WeeklyCalendar({
 
         onRenameActivity(selectedActivity.id, name)
         setEditedName(name)
+    }
+
+    function getDisplayedInterval(activity) {
+        if (resizeDraft?.activity.id !== activity.id) {
+            return activity
+        }
+
+        return resizeInterval(
+            resizeDraft.activity,
+            resizeDraft.boundary,
+            resizeDraft.minutes,
+        )
+    }
+
+    function startResize(event, activity, boundary) {
+        event.stopPropagation()
+        if (event.button !== 0 || !event.isPrimary) return
+
+        const column = event.currentTarget.closest('.day-column')
+        const minutes = 
+            boundary === 'start'
+                ? activity.startMinutes
+                : activity.endMinutes
+
+        cancelSelection()
+        column.setPointerCapture(event.pointerId)
+
+        setResizeDraft({
+            activity,
+            boundary,
+            minutes,
+            pointerOffset: getPointerMinutes(event, column) - minutes,
+        })
     }
 
     return (
@@ -244,7 +315,10 @@ function WeeklyCalendar({
                                 onPointerDown={(event) => startSelection(event, day.date)}
                                 onPointerMove={updateSelection}
                                 onPointerUp={finishSelection}
-                                onPointerCancel={() => setDraft(null)}
+                                onPointerCancel={() => {
+                                    setDraft(null)
+                                    setResizeDraft(null)
+                                }}
                             >
                                 {
                                     activities
@@ -259,8 +333,10 @@ function WeeklyCalendar({
                                             key={activity.id}
                                             title={activity.name}
                                             style={{
-                                                top: activity.startMinutes,
-                                                height: activity.endMinutes - activity.startMinutes,
+                                                top: getDisplayedInterval(activity).startMinutes,
+                                                height: 
+                                                    getDisplayedInterval(activity).endMinutes -
+                                                    getDisplayedInterval(activity).startMinutes,
                                                 left: `calc(${(index / dayActivities.length) * 100}% + 2px)`,
                                                 width: `calc(${100 / dayActivities.length}% - 4px)`,
                                             }}
@@ -278,6 +354,32 @@ function WeeklyCalendar({
                                             >
                                                 {activity.name}
                                             </button>
+
+                                            {selectedActivityId === activity.id && (
+                                                <>
+                                                    <div 
+                                                        className="resize-handle resize-start"
+                                                        role="separator"
+                                                        aria-orientation="horizontal"
+                                                        aria-label={`Start of ${activity.name}`}
+                                                        title="Drag to change start time"
+                                                        onPointerDown={(event) => 
+                                                            startResize(event, activity, 'start')
+                                                        }
+                                                    />
+
+                                                    <div
+                                                        className="resize-handle resize-end"
+                                                        role="separator"
+                                                        aria-orientation="horizontal"
+                                                        aria-label={`End of ${activity.name}`}
+                                                        title="Drag to change end time"
+                                                        onPointerDown={(event) => 
+                                                            startResize(event, activity, 'end')
+                                                        }
+                                                    />
+                                                </>
+                                            )}
                                         </div>)
                                 }
 
