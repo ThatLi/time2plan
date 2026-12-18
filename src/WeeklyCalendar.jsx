@@ -7,17 +7,13 @@ import {
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour)
 
-const sampleActivities = [
-    {
-        id: 'sample-study',
-        name: 'Study',
-        date: '2026-12-14',
-        startMinutes: 540,
-        endMinutes: 630,
-    },
-]
-
-function WeeklyCalendar({ heading }) {
+/**
+ * Render the selected weekly calendar and handle date navigation.
+ * 
+ * @param heading    the name of the heading shown at the top
+ * @param activities the sample activity being displayed
+ */
+function WeeklyCalendar({ heading, activities }) {
     const [selectedDate, setSelectedDate] = useState(getTodayDateKey) // lazy initializer
     const days = getWeekDays(selectedDate)
 
@@ -92,7 +88,7 @@ function WeeklyCalendar({ heading }) {
                         {days.map((day) => (
                             <div className="day-column" key={day.date}>
                                 {
-                                    sampleActivities
+                                    activities
                                         .filter((activity) => activity.date === day.date)
                                         .map((activity) =>
                                         <div 
