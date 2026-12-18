@@ -30,3 +30,29 @@ export function subtractInterval(interval, erased) {
 
     return remaining
 }
+
+export function resizeInterval(interval, boundary, minutes) {
+    const snapped = Math.round(minutes / 15) * 15
+
+    if (boundary === 'start') {
+        return {
+            ...interval,
+            startMinutes: Math.max(
+                0,
+                Math.min(snapped, interval.endMinutes - 15),
+            ),
+        }
+    }
+
+    if (boundary === 'end') {
+        return {
+            ...interval,
+            endMinutes: Math.min(
+                1440,
+                Math.max(snapped, interval.startMinutes + 15),
+            ),
+        }
+    }
+
+    throw new Error(`Unknownn boundary: ${boundary}`)
+}
