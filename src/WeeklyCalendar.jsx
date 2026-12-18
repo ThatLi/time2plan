@@ -1,13 +1,24 @@
-const weekdays = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-    'Sunday',
+const days = [
+    { label: 'Monday', date: '2026-12-14' },
+    { label: 'Tuesday', date: '2026-12-15' },
+    { label: 'Wednesday', date: '2026-12-16' },
+    { label: 'Thursday', date: '2026-12-17' },
+    { label: 'Friday', date: '2026-12-18' },
+    { label: 'Saturday', date: '2026-12-19' },
+    { label: 'Sunday', date: '2026-12-20' },
 ]
+
 const hours = Array.from({ length: 24 }, (_, hour) => hour)
+
+const sampleActivities = [
+    {
+        id: 'sample-study',
+        name: 'Study',
+        date: '2026-12-14',
+        startMinutes: 540,
+        endMinutes: 630,
+    },
+]
 
 function WeeklyCalendar({ heading }) {
     return (
@@ -18,8 +29,12 @@ function WeeklyCalendar({ heading }) {
                     <div className="weekday-headings">
                         <span>Time</span>
 
-                        {weekdays.map((day) => (
-                            <h3 key={day}>{day}</h3>
+                        {days.map((day) => (
+                            <h3 key={day.date}>
+                                {day.label}
+                                <br />
+                                <time dateTime={day.date}>{day.date}</time>
+                            </h3>
                         ))}
                     </div>
 
@@ -33,8 +48,24 @@ function WeeklyCalendar({ heading }) {
                             <div className="end-time">24:00</div>
                         </div>
 
-                        {weekdays.map((day) => (
-                            <div className="day-column" key={day} />
+                        {days.map((day) => (
+                            <div className="day-column" key={day.date}>
+                                {
+                                    sampleActivities
+                                        .filter((activity) => activity.date === day.date)
+                                        .map((activity) =>
+                                        <div 
+                                            className="activity"
+                                            key={activity.id}
+                                            style={{
+                                                top: activity.startMinutes,
+                                                height: activity.endMinutes - activity.startMinutes,
+                                            }}
+                                        >
+                                            {activity.name}
+                                        </div>)
+                                }
+                            </div>
                         ))}
                     </div>
                 </div>
