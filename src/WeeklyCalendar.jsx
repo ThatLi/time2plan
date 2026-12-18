@@ -1,12 +1,4 @@
-const days = [
-    { label: 'Monday', date: '2026-12-14' },
-    { label: 'Tuesday', date: '2026-12-15' },
-    { label: 'Wednesday', date: '2026-12-16' },
-    { label: 'Thursday', date: '2026-12-17' },
-    { label: 'Friday', date: '2026-12-18' },
-    { label: 'Saturday', date: '2026-12-19' },
-    { label: 'Sunday', date: '2026-12-20' },
-]
+import { getWeekDays } from "./calendarDates.js"
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour)
 
@@ -21,6 +13,8 @@ const sampleActivities = [
 ]
 
 function WeeklyCalendar({ heading }) {
+    const days = getWeekDays('2026-12-18')
+
     return (
         <section aria-labelledby="calendar-heading">
             <h2 id="calendar-heading">{heading}</h2>
