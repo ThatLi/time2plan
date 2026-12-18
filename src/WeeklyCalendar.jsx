@@ -1,4 +1,5 @@
-import { getWeekDays } from "./calendarDates.js"
+import { useState } from 'react'
+import { getWeekDays, shiftDate } from "./calendarDates.js"
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour)
 
@@ -13,7 +14,8 @@ const sampleActivities = [
 ]
 
 function WeeklyCalendar({ heading }) {
-    const days = getWeekDays('2026-12-18')
+    const [selectedDate, setSelectedDate] = useState('2026-12-18')
+    const days = getWeekDays(selectedDate)
 
     return (
         <section aria-labelledby="calendar-heading">
