@@ -222,8 +222,8 @@ function WeeklyCalendar({ controlsContainer, activities, onCreateActivities, onR
               <span>Time</span>
               {visibleDays.map((day) => (
                 <h3 key={day.date} className={day.context ? 'boundary-day' : undefined}>
-                  {day.label}<br />
-                  {day.available ? <time dateTime={day.date}>{day.date}</time> : <small>Outside date range</small>}
+                  {day.available ? <time dateTime={day.date}>{day.date}</time> : <small>Outside date range</small>}<br />
+                  {day.label}
                   {day.context && <small className="boundary-label">{day.context}</small>}
                 </h3>
               ))}

@@ -173,7 +173,7 @@ function App() {
         <aside className="planner-sidebar" aria-labelledby="calendar-heading">
           <header>
             <h1>Time2Plan</h1>
-            <p>Like when2meet, but for your own timetable.</p>
+            <p>Like when2meet, but timetable.</p>
           </header>
           <h2 id="calendar-heading">Calendar</h2>
           <div ref={setCalendarControls} inert={isImporting} />
