@@ -8,9 +8,11 @@ import {
   loadActivities,
   queueActivitiesSave,
 } from './calendarStorage.js'
-import { useEffect, useState } from 'react'
+import OfflineStatus from './OfflineStatus.jsx'
 import WeeklyCalendar from './WeeklyCalendar'
 import './App.css'
+
+import { useEffect, useState } from 'react'
 
 function App() {
   const [activities, setActivities] = useState([])
@@ -170,6 +172,8 @@ function App() {
         <h1>Time2Plan</h1>
         <p>Like when2meet, but for your own timetable.</p>
       </header>
+
+      <OfflineStatus />
 
       {loadState.status === 'loading' && (
         <p role="status">Loading calendar…</p>

@@ -4,8 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "test": "node --test src/*.test.js scripts/*.test.js",
+    "test:offline": "node scripts/check-offline-browser.js",
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/prepare-offline.js",
     "lint": "eslint .",
     "preview": "vite preview"
   },
