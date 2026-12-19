@@ -3,21 +3,44 @@ import {
   subtractInterval, 
   resizeInterval
 } from './calendarIntervals.js'
-import { useState } from 'react'
+import { loadActivities } from './calendarStorage.js'
+import { useEffect, useState } from 'react'
 import './App.css'
 
-const sampleActivities = [
-    {
-        id: 'sample-study',
-        name: 'Study',
-        date: '2026-12-14',
-        startMinutes: 540,
-        endMinutes: 630,
-    },
-]
-
 function App() {
-  const [activities, setActivities] = useState(sampleActivities)
+  const [activities, setActivities] = useState([])
+
+  const [loadState, setLoadState] = useState({
+    status: 'loading',
+    error: '',
+  })
+
+  useEffect(() => {
+    let active = true
+
+    loadActivities()
+      .then((storedActivities) => {
+        if (!active) return
+
+        setActivities(storedActivities)
+        setLoadState({
+          status: 'ready',
+          error: '',
+        })
+      })
+      .catch((error) => {
+        if (!active) return
+
+        setLoadState({
+          status: 'error',
+          error: String(error),
+        })
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   function addActivities(detailsList) {
     const newActivities = detailsList.map((details) => ({
@@ -76,19 +99,31 @@ function App() {
         <p>Like when2meet, but for your own timetable.</p>
       </header>
 
-      <WeeklyCalendar 
-        heading="Calendar" 
-        activities={activities}
-        onCreateActivities={addActivities}
-        onRenameActivity={renameActivity}
-        onEraseActivityTime={eraseActivityTime}
-        onResizeActivity={resizeActivity}
-      />
+      {loadState.status === 'loading' && (
+        <p role="status">Loading calendar…</p>
+      )}
 
-      <section aria-labelledby="test-heading">
-        <h2 id="test-heading">Testing section</h2>
-        <p>Your Monday–Sunday timetable will appear here.</p>
-      </section>
+      {loadState.status === 'error' && (
+        <p role="alert">
+          Could not load the calendar: {loadState.error}
+          {' '}Reload the page to try again.
+        </p>
+      )}
+
+      {loadState.status === 'ready' && (
+        <>
+          <p>Changes are not saved automatically yet.</p>
+
+          <WeeklyCalendar
+            heading="Calendar"
+            activities={activities}
+            onCreateActivities={addActivities}
+            onRenameActivity={renameActivity}
+            onEraseActivityTime={eraseActivityTime}
+            onResizeActivity={resizeActivity}
+          />
+        </>
+      )}
     </main>
   )
 }
