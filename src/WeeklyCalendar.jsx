@@ -85,6 +85,23 @@ function WeeklyCalendar({
     const [selectedDate, setSelectedDate] = useState(getTodayDateKey) // lazy initializer
     const days = getWeekDays(selectedDate)
 
+    const [showBoundaryDays, setShowBoundaryDays] = useState(false)
+    const visibleDays = showBoundaryDays
+        ? [
+            {
+                label: 'Sunday',
+                date: shiftDate(days[0].date, -1),
+                context: 'Previous week',
+            },
+            ...days,
+            {
+                label: 'Monday',
+                date: shiftDate(days[6].date, 1),
+                context: 'Next week',
+            },
+            ]
+        : days
+
     const [draft, setDraft] = useState(null)
     const draftIntervals = !draft
         ? []
@@ -362,16 +379,42 @@ function WeeklyCalendar({
                     />
                 </label>
             </div>
+
+            <label>
+                <input
+                    type="checkbox"
+                    checked={showBoundaryDays}
+                    disabled={draft !== null || resizeDraft !== null}
+                    onChange={(event) =>
+                        setShowBoundaryDays(event.target.checked)
+                    }
+                />
+                {' '}Show boundary days
+            </label>
+
             <div className="calendar-scroll">
-                <div className="calendar-grid">
+                <div 
+                    className="calendar-grid"
+                    style={{
+                        '--day-count': visibleDays.length,
+                        '--calendar-min-width': `${64 + visibleDays.length * 100}px`,
+                    }}
+                >
                     <div className="weekday-headings">
                         <span>Time</span>
 
-                        {days.map((day) => (
-                            <h3 key={day.date}>
+                        {visibleDays.map((day) => (
+                            <h3 
+                                key={day.date}
+                                className={day.context ? 'boundary-day' : undefined}
+                            >
                                 {day.label}
                                 <br />
                                 <time dateTime={day.date}>{day.date}</time>
+
+                                {day.context && (
+                                    <small className="boundary-label">{day.context}</small>
+                                )}
                             </h3>
                         ))}
                     </div>
@@ -386,9 +429,13 @@ function WeeklyCalendar({
                             <div className="end-time">24:00</div>
                         </div>
 
-                        {days.map((day) => (
+                        {visibleDays.map((day) => (
                             <div 
-                                className="day-column" 
+                                className={
+                                    day.context
+                                        ? 'day-column boundary-day'
+                                        : 'day-column'
+                                }
                                 key={day.date}
                                 onPointerDown={(event) => startSelection(event, day.date)}
                                 onPointerMove={updateSelection}

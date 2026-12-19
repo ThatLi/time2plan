@@ -26,13 +26,14 @@
 }
 
 .calendar-grid {
-  min-width: 764px;
+  min-width: var(--calendar-min-width);
 }
 
 .weekday-headings,
 .calendar-body {
   display: grid;
-  grid-template-columns: 64px repeat(7, minmax(0, 1fr));
+  grid-template-columns: 
+    64px repeat(var(--day-count), minmax(0, 1fr));
 }
 
 .weekday-headings {
@@ -89,6 +90,18 @@
   position: relative;
   touch-action: none;
   user-select: none;
+}
+
+.boundary-day {
+  background-color: #f1f5f9;
+}
+
+.boundary-label {
+  display: block;
+  margin-top: 4px;
+  color: #475569;
+  font-size: 0.7rem;
+  font-weight: normal;
 }
 
 .activity {
