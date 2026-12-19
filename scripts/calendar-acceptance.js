@@ -41,18 +41,27 @@ export async function runCalendarAcceptance(driver) {
     await fill('input[type=date]', value)
     await until(() => e(`document.querySelector('input[type=date]').value === ${JSON.stringify(value)}`), 'date picker')
   }
+  async function fittedGrid() {
+    await until(() => e(`(() => {
+      const scroll = document.querySelector('.calendar-scroll');
+      const header = document.querySelector('.weekday-headings').getBoundingClientRect().height;
+      const day = document.querySelector('.day-column').clientHeight;
+      return Math.abs((scroll.clientHeight - header) / day * 24 - 14) < 0.05;
+    })()`), 'grid layout after form or viewport change')
+  }
   async function point(value, minutes, fraction = 0.9) {
     return e(`(() => {
       const scroll = document.querySelector('.calendar-scroll');
       scroll.scrollIntoView({ block:'center' });
-      scroll.scrollTop = Math.max(0, ${minutes} - 180);
       const column = document.querySelector('.day-column[data-date="${value}"]');
+      const scale = column.clientHeight / 1440;
+      scroll.scrollTop = Math.max(0, ${minutes} * scale - 180);
       const viewport = scroll.getBoundingClientRect();
       let bounds = column.getBoundingClientRect();
       if (bounds.right > viewport.right) scroll.scrollLeft += bounds.right - viewport.right;
       if (bounds.left < viewport.left) scroll.scrollLeft -= viewport.left - bounds.left;
       bounds = column.getBoundingClientRect();
-      const y = Math.round(bounds.top + ${minutes} + 2);
+      const y = Math.round(bounds.top + ${minutes} * scale + 2);
       const candidates = [${fraction}, 0.02, 0.98, 0.5, 0.7, 0.3];
       const free = candidates.find(f => {
         const hit = document.elementFromPoint(Math.round(bounds.left + bounds.width*f),y);
@@ -63,6 +72,7 @@ export async function runCalendarAcceptance(driver) {
     })()`)
   }
   async function drag(firstDate, start, lastDate, end) {
+    await fittedGrid()
     const first = await point(firstDate, start)
     await driver.pointer('move', first)
     await driver.pointer('down', first)
@@ -82,6 +92,7 @@ export async function runCalendarAcceptance(driver) {
   async function choose(name) {
     await e(`[...document.querySelectorAll('button.activity-name')].find(button => button.textContent.trim() === ${JSON.stringify(name)}).click()`)
     await until(() => e('Boolean(document.querySelector("input[name=editedName]"))'), 'selected activity')
+    await fittedGrid()
   }
   async function resize(name, boundary, target) {
     await choose(name)
@@ -124,8 +135,17 @@ export async function runCalendarAcceptance(driver) {
   assert.ok(await e(`(() => {const d=new Date();const key=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');return Boolean(document.querySelector('.day-column[data-date="'+key+'"]'));})()`))
   await date('2026-12-14')
   assert.equal(await e('document.querySelectorAll(".day-column").length'), 7)
-  assert.equal(await e('document.querySelector(".day-column").clientHeight'), 1440)
-  log('Monday–Sunday navigation, Today, date picker, year boundary, and exact 24-hour geometry')
+  for (const height of [900, 1080, 1800]) {
+    await driver.viewport(1440, height)
+    await until(() => e(`(() => {
+      const scroll = document.querySelector('.calendar-scroll');
+      const header = document.querySelector('.weekday-headings').getBoundingClientRect().height;
+      const day = document.querySelector('.day-column').clientHeight;
+      const visibleHours = (scroll.clientHeight - header) / day * 24;
+      return Math.abs(visibleHours - 14) < 0.05 && scroll.scrollHeight > scroll.clientHeight;
+    })()`), `fourteen visible hours at viewport height ${height}`)
+  }
+  log('Monday–Sunday navigation, Today, date picker, year boundary, and fourteen visible hours')
 
   await driver.viewport(390, 800)
   assert.ok(await e(`(() => {

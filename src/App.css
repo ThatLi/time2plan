@@ -126,7 +126,7 @@
 }
 
 .time-label {
-  height: 60px;
+  height: var(--hour-height, 60px);
   padding-right: 8px;
   text-align: right;
 }
@@ -138,18 +138,18 @@
 }
 
 .day-column {
-  height: 1440px;
+  height: var(--day-height, 1440px);
   border-left: 1px solid #d1d5db;
   background-image:
     repeating-linear-gradient(
       to bottom,
-      transparent 0 59px,
-      #d1d5db 59px 60px
+      transparent 0 calc(var(--hour-height, 60px) - 1px),
+      #d1d5db calc(var(--hour-height, 60px) - 1px) var(--hour-height, 60px)
     ),
     repeating-linear-gradient(
       to bottom,
-      transparent 0 14px,
-      #edf0f3 14px 15px
+      transparent 0 calc(var(--hour-height, 60px) / 4 - 1px),
+      #edf0f3 calc(var(--hour-height, 60px) / 4 - 1px) calc(var(--hour-height, 60px) / 4)
     );
   position: relative;
   touch-action: none;

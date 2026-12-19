@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getWeekDays, shiftDate, getTodayDateKey, isValidDateKey, MIN_DATE, MAX_DATE } from './calendarDates.js'
 import { resizeInterval } from './calendarIntervals.js'
@@ -41,6 +41,32 @@ function WeeklyCalendar({ controlsContainer, activities, onCreateActivities, onR
   const [resizeDraft, setResizeDraft] = useState(null)
   // Capture belongs to one physical pointer, independent of React rendering.
   const gesture = useRef(null)
+  const calendar = useRef(null)
+  const fitCalendar = useRef(null)
+
+  useLayoutEffect(() => {
+    const element = calendar.current
+    const headings = element.querySelector('.weekday-headings')
+    const scroll = element.querySelector('.calendar-scroll')
+    // Keep coordinates stable until an active drag finishes, then fit the new space.
+    const fitHours = () => {
+      if (gesture.current) return
+      const available = scroll.clientHeight - headings.getBoundingClientRect().height
+      const dayHeight = Math.max(24, Math.floor(available * 24 / 14))
+      element.style.setProperty('--day-height', `${dayHeight}px`)
+      element.style.setProperty('--hour-height', `${dayHeight / 24}px`)
+    }
+    fitCalendar.current = fitHours
+    const observer = new ResizeObserver(fitHours)
+    observer.observe(element)
+    observer.observe(headings)
+    observer.observe(scroll)
+    fitHours()
+    return () => {
+      observer.disconnect()
+      fitCalendar.current = null
+    }
+  }, [])
 
   const days = getWeekDays(selectedDate)
   const previousDate = shiftDate(selectedDate, -7)
@@ -63,6 +89,7 @@ function WeeklyCalendar({ controlsContainer, activities, onCreateActivities, onR
     const current = gesture.current
     gesture.current = null
     if (current?.column.hasPointerCapture(current.id)) current.column.releasePointerCapture(current.id)
+    if (current) requestAnimationFrame(() => fitCalendar.current?.())
   }
 
   function cancelSelection() {
@@ -188,7 +215,7 @@ function WeeklyCalendar({ controlsContainer, activities, onCreateActivities, onR
   return (
     <>
       {controlsContainer && createPortal(controls, controlsContainer)}
-      <section className="weekly-calendar" aria-labelledby="calendar-heading">
+      <section ref={calendar} className="weekly-calendar" aria-labelledby="calendar-heading">
         <div className="calendar-scroll">
           <div className="calendar-grid" style={{ '--day-count': visibleDays.length, '--calendar-min-width': `${64 + visibleDays.length * 100}px` }}>
             <div className="weekday-headings">
@@ -220,7 +247,7 @@ function WeeklyCalendar({ controlsContainer, activities, onCreateActivities, onR
                     return (
                       <div key={activity.id} className={`activity${selectedActivityId === activity.id ? ' activity-selected' : ''}`}
                         title={`${activity.name}: ${formatTime(interval.startMinutes)}–${formatTime(interval.endMinutes)}`}
-                        style={{ top: interval.startMinutes, height: interval.endMinutes - interval.startMinutes,
+                        style={{ top: `${interval.startMinutes / 1440 * 100}%`, height: `${(interval.endMinutes - interval.startMinutes) / 1440 * 100}%`,
                           left: `calc(${index / dayActivities.length * 100}% + 2px)`, width: `calc(${100 / dayActivities.length}% - 4px)` }}>
                         <button type="button" className="activity-name" aria-pressed={selectedActivityId === activity.id}
                           onPointerDown={(event) => event.stopPropagation()} onClick={() => {
@@ -241,7 +268,7 @@ function WeeklyCalendar({ controlsContainer, activities, onCreateActivities, onR
                   })}
                   {draftIntervals.filter((interval) => interval.date === day.date).map((interval) => (
                     <div key={interval.date} className={`selection-preview${draft.mode === 'erase' ? ' erase-preview' : ''}`}
-                      style={{ top: interval.startMinutes, height: interval.endMinutes - interval.startMinutes }} />
+                      style={{ top: `${interval.startMinutes / 1440 * 100}%`, height: `${(interval.endMinutes - interval.startMinutes) / 1440 * 100}%` }} />
                   ))}
                 </div>
               ))}
