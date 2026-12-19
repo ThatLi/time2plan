@@ -12,6 +12,7 @@ import { prepareOffline } from './prepare-offline.js'
 import { runCalendarAcceptance } from './calendar-acceptance.js'
 
 const project = fileURLToPath(new URL('../', import.meta.url))
+const basePath = '/time2plan/'
 const temporary = await mkdtemp(join(tmpdir(), 'time2plan-browser-'))
 let root = join(project, 'dist')
 let browser
@@ -26,7 +27,11 @@ let firefoxCapabilities
 const server = createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname)
-    const path = resolve(root, `.${pathname === '/' ? '/index.html' : pathname}`)
+    if (!pathname.startsWith(basePath)) {
+      response.writeHead(404).end('Not found')
+      return
+    }
+    const path = resolve(root, pathname.slice(basePath.length) || 'index.html')
     if (!path.startsWith(`${resolve(root)}${sep}`)) {
       response.writeHead(403).end()
       return
@@ -188,7 +193,7 @@ try {
 
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
   serverListening = true
-  const origin = `http://127.0.0.1:${server.address().port}`
+  const appURL = `http://127.0.0.1:${server.address().port}${basePath}`
   const endpoint = await new Promise((resolveEndpoint, reject) => {
     browser = spawn(executable, firefox ? [
       '--headless', '-no-remote', '-profile', join(temporary, 'profile'), '--remote-debugging-port', '0', 'about:blank',
@@ -221,8 +226,10 @@ try {
   if (firefox) firefoxCapabilities = (await send('session.new', { capabilities: { alwaysMatch: {} } })).capabilities
   console.log(`BROWSER: ${(await command('Browser.getVersion')).product}`)
   await command('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads })
-  let page = await pageAt(`${origin}/`)
+  let page = await pageAt(appURL)
   await ready(page)
+  assert.equal(await evaluate(page, 'navigator.serviceWorker.controller.scriptURL'), `${appURL}sw.js`)
+  assert.equal(await evaluate(page, '(async () => (await navigator.serviceWorker.getRegistration()).scope)()'), appURL)
   console.log('PASS: production app installs its worker and confirms the full cache')
 
   if (process.argv.includes('--acceptance')) {
@@ -298,7 +305,7 @@ try {
   await command('Target.closeTarget', { targetId: page.targetId })
   // Allow the browser to finish removing the closed worker client before reopening.
   await new Promise(done => setTimeout(done, 300))
-  page = await pageAt(`${origin}/`)
+  page = await pageAt(appURL)
   await ready(page)
   await command('Page.reload', {}, page.sessionId)
   await ready(page)
@@ -312,7 +319,7 @@ try {
   await ready(page)
   await rename(page, 'Offline browser check', 'Renamed while offline')
   await command('Target.closeTarget', { targetId: page.targetId })
-  page = await pageAt(`${origin}/`)
+  page = await pageAt(appURL)
   await ready(page)
   await until(() => evaluate(page, 'document.body.textContent.includes("Renamed while offline")'), 'offline reopening with edited record')
   console.log('PASS: with HTTP cache disabled and server stopped, fresh navigation and offline edits persist')
