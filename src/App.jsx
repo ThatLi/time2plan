@@ -1,4 +1,4 @@
-import WeeklyCalendar from './WeeklyCalendar'
+import { downloadBackup } from './calendarBackup.js'
 import { 
   subtractInterval, 
   resizeInterval
@@ -8,6 +8,7 @@ import {
   queueActivitiesSave,
 } from './calendarStorage.js'
 import { useEffect, useState } from 'react'
+import WeeklyCalendar from './WeeklyCalendar'
 import './App.css'
 
 function App() {
@@ -180,6 +181,13 @@ function App() {
               </button>
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => downloadBackup(activities)}
+          >
+            Export backup
+          </button>
 
           <WeeklyCalendar
             heading="Calendar"
