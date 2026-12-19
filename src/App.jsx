@@ -3,7 +3,10 @@ import {
   subtractInterval, 
   resizeInterval
 } from './calendarIntervals.js'
-import { loadActivities } from './calendarStorage.js'
+import { 
+  loadActivities,
+  queueActivitiesSave,
+} from './calendarStorage.js'
 import { useEffect, useState } from 'react'
 import './App.css'
 
@@ -15,6 +18,10 @@ function App() {
     error: '',
   })
 
+  const [savedActivities, setSavedActivities] = useState(null)
+  const [saveError, setSaveError] = useState(null)
+  const [saveAttempt, setSaveAttempt] = useState(0)
+
   useEffect(() => {
     let active = true
 
@@ -23,6 +30,7 @@ function App() {
         if (!active) return
 
         setActivities(storedActivities)
+        setSavedActivities(storedActivities)
         setLoadState({
           status: 'ready',
           error: '',
@@ -41,6 +49,37 @@ function App() {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    if (
+      loadState.status !== 'ready' ||
+      activities === savedActivities
+    ) {
+      return
+    }
+
+    let active = true
+
+    queueActivitiesSave(activities)
+      .then(() => {
+        if (!active) return
+
+        setSavedActivities(activities)
+        setSaveError(null)
+      })
+      .catch((error) => {
+        if (!active) return
+
+        setSaveError({
+          snapshot: activities,
+          message: String(error),
+        })
+      })
+
+    return () => {
+      active = false
+    }
+  }, [activities, savedActivities, loadState.status, saveAttempt])
 
   function addActivities(detailsList) {
     const newActivities = detailsList.map((details) => ({
@@ -92,6 +131,12 @@ function App() {
     )
   }
 
+  const isSaved = activities === savedActivities
+  const currentSaveError =
+    saveError?.snapshot === activities
+      ? saveError.message
+      : ''
+
   return (
     <main className="app">
       <header>
@@ -112,7 +157,29 @@ function App() {
 
       {loadState.status === 'ready' && (
         <>
-          <p>Changes are not saved automatically yet.</p>
+          <p role="status">
+            {isSaved
+              ? 'Saved in this browser.'
+              : currentSaveError
+                ? 'Changes are not saved.'
+                : 'Saving… Keep this page open.'}
+          </p>
+
+          {!isSaved && currentSaveError && (
+            <div role="alert">
+              <p>{currentSaveError}</p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSaveError(null)
+                  setSaveAttempt((current) => current + 1)
+                }}
+              >
+                Retry saving
+              </button>
+            </div>
+          )}
 
           <WeeklyCalendar
             heading="Calendar"

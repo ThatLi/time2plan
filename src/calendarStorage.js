@@ -95,3 +95,13 @@ export async function saveActivities(activities) {
     }
 }
 
+let saveQueue = Promise.resolve()
+
+export function queueActivitiesSave(activities) {
+    const pending = saveQueue
+        .catch(() => undefined)
+        .then(() => saveActivities(activities))
+
+    saveQueue = pending
+    return pending
+}

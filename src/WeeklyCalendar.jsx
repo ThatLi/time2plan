@@ -595,8 +595,6 @@ function WeeklyCalendar({
                     <button type="button" onClick={cancelSelection}>
                         Cancel
                     </button>
-
-                    <p>Activities are kept only until this page is reloaded</p>
                 </form>
             )}
         </section>
