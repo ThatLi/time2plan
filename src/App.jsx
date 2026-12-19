@@ -1,3 +1,4 @@
+import BackupImport from './BackupImport.jsx'
 import { downloadBackup } from './calendarBackup.js'
 import { 
   subtractInterval, 
@@ -188,6 +189,8 @@ function App() {
           >
             Export backup
           </button>
+
+          <BackupImport />
 
           <WeeklyCalendar
             heading="Calendar"
