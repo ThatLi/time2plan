@@ -28,6 +28,7 @@ function App() {
 
   const [isImporting, setIsImporting] = useState(false)
   const [calendarRevision, setCalendarRevision] = useState(0)
+  const [calendarControls, setCalendarControls] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -168,69 +169,76 @@ function App() {
 
   return (
     <main className="app">
-      <header>
-        <h1>Time2Plan</h1>
-        <p>Like when2meet, but for your own timetable.</p>
-      </header>
+      <div className="planner-layout">
+        <aside className="planner-sidebar" aria-labelledby="calendar-heading">
+          <header>
+            <h1>Time2Plan</h1>
+            <p>Like when2meet, but for your own timetable.</p>
+          </header>
+          <h2 id="calendar-heading">Calendar</h2>
+          <div ref={setCalendarControls} inert={isImporting} />
+          <OfflineStatus />
 
-      <OfflineStatus />
+          {loadState.status === 'loading' && (
+            <p role="status">Loading calendar…</p>
+          )}
 
-      {loadState.status === 'loading' && (
-        <p role="status">Loading calendar…</p>
-      )}
+          {loadState.status === 'error' && (
+            <p role="alert">
+              Could not load the calendar: {loadState.error}
+              {' '}Reload the page to try again.
+            </p>
+          )}
 
-      {loadState.status === 'error' && (
-        <p role="alert">
-          Could not load the calendar: {loadState.error}
-          {' '}Reload the page to try again.
-        </p>
-      )}
+          {loadState.status === 'ready' && (
+            <>
+              <p role="status">
+                {isImporting
+                  ? 'Replacing calendar… Keep this page open.'
+                  : isSaved
+                    ? 'Saved in this browser.'
+                    : currentSaveError
+                      ? 'Changes are not saved.'
+                      : 'Saving… Keep this page open.'}
+              </p>
 
-      {loadState.status === 'ready' && (
-        <>
-          <p role="status">
-            {isImporting
-              ? 'Replacing calendar… Keep this page open.'
-              : isSaved
-                ? 'Saved in this browser.'
-                : currentSaveError
-                  ? 'Changes are not saved.'
-                  : 'Saving… Keep this page open.'}
-          </p>
+              {!isSaved && currentSaveError && (
+                <div role="alert">
+                  <p>{currentSaveError}</p>
 
-          {!isSaved && currentSaveError && (
-            <div role="alert">
-              <p>{currentSaveError}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSaveError(null)
+                      setSaveAttempt((current) => current + 1)
+                    }}
+                    disabled={isImporting}
+                  >
+                    Retry saving
+                  </button>
+                </div>
+              )}
 
               <button
                 type="button"
-                onClick={() => {
-                  setSaveError(null)
-                  setSaveAttempt((current) => current + 1)
-                }}
-                disabled={isImporting}
+                onClick={() => downloadBackup(activities)}
               >
-                Retry saving
+                Export backup
               </button>
-            </div>
+
+              <BackupImport
+                onReplaceCalendar={replaceCalendar}
+                isImporting={isImporting}
+              />
+            </>
           )}
+        </aside>
 
-          <button
-            type="button"
-            onClick={() => downloadBackup(activities)}
-          >
-            Export backup
-          </button>
-
-          <BackupImport 
-            onReplaceCalendar={replaceCalendar}
-            isImporting={isImporting}
-          />
-
-          <div inert={isImporting}>
+        {loadState.status === 'ready' && (
+          <div className="planner-calendar" inert={isImporting}>
             <WeeklyCalendar
               key={calendarRevision}
-              heading="Calendar"
+              controlsContainer={calendarControls}
               activities={activities}
               onCreateActivities={addActivities}
               onRenameActivity={renameActivity}
@@ -238,8 +246,8 @@ function App() {
               onResizeActivity={resizeActivity}
             />
           </div>
-        </>
-      )}
+        )}
+      </div>
     </main>
   )
 }

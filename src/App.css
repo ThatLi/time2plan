@@ -1,5 +1,5 @@
 .app {
-  max-width: 1100px;
+  max-width: 1440px;
   margin: 0 auto;
   padding: 32px 20px;
 }
@@ -20,9 +20,74 @@
   margin: 12px;
 }
 
+.planner-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.planner-sidebar {
+  flex: 0 0 300px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.planner-sidebar > h2 {
+  margin: 0 0 16px;
+}
+
+.planner-sidebar section {
+  margin: 16px 0;
+  padding: 16px;
+}
+
+.planner-sidebar fieldset {
+  min-width: 0;
+}
+
+.planner-sidebar input {
+  max-width: 100%;
+}
+
+.planner-calendar {
+  flex: 1;
+  min-width: 0;
+}
+
+.app .weekly-calendar {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 64px);
+  height: calc(100dvh - 64px);
+  min-height: 320px;
+  margin: 0;
+  padding: 0;
+}
+
+.weekly-calendar .activity-form {
+  flex-shrink: 0;
+  padding: 0 16px 16px;
+}
+
+@media (max-width: 800px) {
+  .planner-layout {
+    flex-direction: column;
+  }
+
+  .planner-sidebar {
+    flex-basis: auto;
+    width: 100%;
+  }
+
+  .planner-calendar {
+    width: 100%;
+  }
+}
+
 .calendar-scroll {
-  max-height: 600px;
-  overflow-x: auto;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .calendar-grid {

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { getWeekDays, shiftDate, getTodayDateKey, isValidDateKey, MIN_DATE, MAX_DATE } from './calendarDates.js'
 import { resizeInterval } from './calendarIntervals.js'
 import { getSlotAtPosition, getSelectionInterval, getDatedSelection } from './calendarSelection.js'
@@ -29,7 +30,7 @@ function getAddFocus(event, draft) {
   }
 }
 
-function WeeklyCalendar({ heading, activities, onCreateActivities, onRenameActivity, onEraseActivityTime, onResizeActivity }) {
+function WeeklyCalendar({ controlsContainer, activities, onCreateActivities, onRenameActivity, onEraseActivityTime, onResizeActivity }) {
   const [selectedDate, setSelectedDate] = useState(getTodayDateKey)
   const [showBoundaryDays, setShowBoundaryDays] = useState(false)
   const [draft, setDraft] = useState(null)
@@ -159,9 +160,8 @@ function WeeklyCalendar({ heading, activities, onCreateActivities, onRenameActiv
     setEditedName(name)
   }
 
-  return (
-    <section aria-labelledby="calendar-heading">
-      <h2 id="calendar-heading">{heading}</h2>
+  const controls = (
+    <>
       <div role="group" aria-label="Calendar mode">
         <button type="button" aria-pressed={mode === 'add'} onClick={() => changeMode('add')}>Add</button>
         <button type="button" aria-pressed={mode === 'erase'} onClick={() => changeMode('erase')}>Erase</button>
@@ -182,86 +182,94 @@ function WeeklyCalendar({ heading, activities, onCreateActivities, onRenameActiv
           onChange={(event) => setShowBoundaryDays(event.target.checked)} />
         {' '}Show boundary days
       </label>
-      <div className="calendar-scroll">
-        <div className="calendar-grid" style={{ '--day-count': visibleDays.length, '--calendar-min-width': `${64 + visibleDays.length * 100}px` }}>
-          <div className="weekday-headings">
-            <span>Time</span>
-            {visibleDays.map((day) => (
-              <h3 key={day.date} className={day.context ? 'boundary-day' : undefined}>
-                {day.label}<br />
-                {day.available ? <time dateTime={day.date}>{day.date}</time> : <small>Outside date range</small>}
-                {day.context && <small className="boundary-label">{day.context}</small>}
-              </h3>
-            ))}
-          </div>
-          <div className="calendar-body">
-            <div className="time-labels">
-              {hours.map((hour) => <div className="time-label" key={hour}>{String(hour).padStart(2, '0')}:00</div>)}
-              <div className="end-time">24:00</div>
+    </>
+  )
+
+  return (
+    <>
+      {controlsContainer && createPortal(controls, controlsContainer)}
+      <section className="weekly-calendar" aria-labelledby="calendar-heading">
+        <div className="calendar-scroll">
+          <div className="calendar-grid" style={{ '--day-count': visibleDays.length, '--calendar-min-width': `${64 + visibleDays.length * 100}px` }}>
+            <div className="weekday-headings">
+              <span>Time</span>
+              {visibleDays.map((day) => (
+                <h3 key={day.date} className={day.context ? 'boundary-day' : undefined}>
+                  {day.label}<br />
+                  {day.available ? <time dateTime={day.date}>{day.date}</time> : <small>Outside date range</small>}
+                  {day.context && <small className="boundary-label">{day.context}</small>}
+                </h3>
+              ))}
             </div>
-            {visibleDays.map((day) => (
-              <div key={day.date} data-date={day.date} aria-disabled={!day.available}
-                className={`day-column${day.context ? ' boundary-day' : ''}${!day.available ? ' unavailable-day' : ''}`}
-                onPointerDown={(event) => startSelection(event, day.date)} onPointerMove={updateSelection} onPointerUp={finishSelection}
-                onPointerCancel={(event) => { if (gesture.current?.id === event.pointerId) cancelSelection() }}
-                onLostPointerCapture={(event) => {
-                  if (gesture.current?.id === event.pointerId && gesture.current.column === event.currentTarget) cancelSelection()
-                }}>
-                {activities.filter((activity) => activity.date === day.date).map((activity, index, dayActivities) => {
-                  const interval = resizeDraft?.activity.id === activity.id
-                    ? resizeInterval(resizeDraft.activity, resizeDraft.boundary, resizeDraft.minutes) : activity
-                  return (
-                    <div key={activity.id} className={`activity${selectedActivityId === activity.id ? ' activity-selected' : ''}`}
-                      title={`${activity.name}: ${formatTime(interval.startMinutes)}–${formatTime(interval.endMinutes)}`}
-                      style={{ top: interval.startMinutes, height: interval.endMinutes - interval.startMinutes,
-                        left: `calc(${index / dayActivities.length * 100}% + 2px)`, width: `calc(${100 / dayActivities.length}% - 4px)` }}>
-                      <button type="button" className="activity-name" aria-pressed={selectedActivityId === activity.id}
-                        onPointerDown={(event) => event.stopPropagation()} onClick={() => {
-                          cancelSelection()
-                          setSelectedActivityId(activity.id)
-                          setEditedName(activity.name)
-                        }}>{activity.name}</button>
-                      {selectedActivityId === activity.id && mode === 'add' && <>
-                        <div className="resize-handle resize-start" role="separator" aria-orientation="horizontal"
-                          aria-label={`Start of ${activity.name}`} title="Drag to change start time"
-                          onPointerDown={(event) => startResize(event, activity, 'start')} />
-                        <div className="resize-handle resize-end" role="separator" aria-orientation="horizontal"
-                          aria-label={`End of ${activity.name}`} title="Drag to change end time"
-                          onPointerDown={(event) => startResize(event, activity, 'end')} />
-                      </>}
-                    </div>
-                  )
-                })}
-                {draftIntervals.filter((interval) => interval.date === day.date).map((interval) => (
-                  <div key={interval.date} className={`selection-preview${draft.mode === 'erase' ? ' erase-preview' : ''}`}
-                    style={{ top: interval.startMinutes, height: interval.endMinutes - interval.startMinutes }} />
-                ))}
+            <div className="calendar-body">
+              <div className="time-labels">
+                {hours.map((hour) => <div className="time-label" key={hour}>{String(hour).padStart(2, '0')}:00</div>)}
+                <div className="end-time">24:00</div>
               </div>
-            ))}
+              {visibleDays.map((day) => (
+                <div key={day.date} data-date={day.date} aria-disabled={!day.available}
+                  className={`day-column${day.context ? ' boundary-day' : ''}${!day.available ? ' unavailable-day' : ''}`}
+                  onPointerDown={(event) => startSelection(event, day.date)} onPointerMove={updateSelection} onPointerUp={finishSelection}
+                  onPointerCancel={(event) => { if (gesture.current?.id === event.pointerId) cancelSelection() }}
+                  onLostPointerCapture={(event) => {
+                    if (gesture.current?.id === event.pointerId && gesture.current.column === event.currentTarget) cancelSelection()
+                  }}>
+                  {activities.filter((activity) => activity.date === day.date).map((activity, index, dayActivities) => {
+                    const interval = resizeDraft?.activity.id === activity.id
+                      ? resizeInterval(resizeDraft.activity, resizeDraft.boundary, resizeDraft.minutes) : activity
+                    return (
+                      <div key={activity.id} className={`activity${selectedActivityId === activity.id ? ' activity-selected' : ''}`}
+                        title={`${activity.name}: ${formatTime(interval.startMinutes)}–${formatTime(interval.endMinutes)}`}
+                        style={{ top: interval.startMinutes, height: interval.endMinutes - interval.startMinutes,
+                          left: `calc(${index / dayActivities.length * 100}% + 2px)`, width: `calc(${100 / dayActivities.length}% - 4px)` }}>
+                        <button type="button" className="activity-name" aria-pressed={selectedActivityId === activity.id}
+                          onPointerDown={(event) => event.stopPropagation()} onClick={() => {
+                            cancelSelection()
+                            setSelectedActivityId(activity.id)
+                            setEditedName(activity.name)
+                          }}>{activity.name}</button>
+                        {selectedActivityId === activity.id && mode === 'add' && <>
+                          <div className="resize-handle resize-start" role="separator" aria-orientation="horizontal"
+                            aria-label={`Start of ${activity.name}`} title="Drag to change start time"
+                            onPointerDown={(event) => startResize(event, activity, 'start')} />
+                          <div className="resize-handle resize-end" role="separator" aria-orientation="horizontal"
+                            aria-label={`End of ${activity.name}`} title="Drag to change end time"
+                            onPointerDown={(event) => startResize(event, activity, 'end')} />
+                        </>}
+                      </div>
+                    )
+                  })}
+                  {draftIntervals.filter((interval) => interval.date === day.date).map((interval) => (
+                    <div key={interval.date} className={`selection-preview${draft.mode === 'erase' ? ' erase-preview' : ''}`}
+                      style={{ top: interval.startMinutes, height: interval.endMinutes - interval.startMinutes }} />
+                  ))}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
-      {selectedActivity && (
-        <form className="activity-form" onSubmit={submitRename}>
-          <p>Selected: <strong>{selectedActivity.name}</strong>{' — '}
-            <time dateTime={selectedActivity.date}>{selectedActivity.date}</time>{' '}
-            {formatTime(selectedActivity.startMinutes)}–{formatTime(selectedActivity.endMinutes)}
-          </p>
-          <label>Edit name:{' '}<input name="editedName" type="text" value={editedName} required onChange={(event) => setEditedName(event.target.value)} /></label>
-          <button type="submit" disabled={!editedName.trim()}>Save name</button>
-          <button type="button" onClick={() => setEditedName(selectedActivity.name)}>Discard edits</button>
-          <button type="button" onClick={() => { cancelSelection(); setSelectedActivityId(null) }}>Clear selection</button>
-        </form>
-      )}
-      {draft?.mode === 'add' && (
-        <form className="activity-form" onSubmit={submitActivity}>
-          <p>New activity on {draftIntervals.map((interval) => `${interval.date} ${formatTime(interval.startMinutes)}–${formatTime(interval.endMinutes)}`).join(' → ')}</p>
-          <label>Activity name:{' '}<input name="activityName" type="text" value={activityName} required onChange={(event) => setActivityName(event.target.value)} /></label>
-          <button type="submit" disabled={!activityName.trim()}>Add activity</button>
-          <button type="button" onClick={cancelSelection}>Cancel</button>
-        </form>
-      )}
-    </section>
+        {selectedActivity && (
+          <form className="activity-form" onSubmit={submitRename}>
+            <p>Selected: <strong>{selectedActivity.name}</strong>{' — '}
+              <time dateTime={selectedActivity.date}>{selectedActivity.date}</time>{' '}
+              {formatTime(selectedActivity.startMinutes)}–{formatTime(selectedActivity.endMinutes)}
+            </p>
+            <label>Edit name:{' '}<input name="editedName" type="text" value={editedName} required onChange={(event) => setEditedName(event.target.value)} /></label>
+            <button type="submit" disabled={!editedName.trim()}>Save name</button>
+            <button type="button" onClick={() => setEditedName(selectedActivity.name)}>Discard edits</button>
+            <button type="button" onClick={() => { cancelSelection(); setSelectedActivityId(null) }}>Clear selection</button>
+          </form>
+        )}
+        {draft?.mode === 'add' && (
+          <form className="activity-form" onSubmit={submitActivity}>
+            <p>New activity on {draftIntervals.map((interval) => `${interval.date} ${formatTime(interval.startMinutes)}–${formatTime(interval.endMinutes)}`).join(' → ')}</p>
+            <label>Activity name:{' '}<input name="activityName" type="text" value={activityName} required onChange={(event) => setActivityName(event.target.value)} /></label>
+            <button type="submit" disabled={!activityName.trim()}>Add activity</button>
+            <button type="button" onClick={cancelSelection}>Cancel</button>
+          </form>
+        )}
+      </section>
+    </>
   )
 }
 
