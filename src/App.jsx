@@ -19,13 +19,13 @@ const sampleActivities = [
 function App() {
   const [activities, setActivities] = useState(sampleActivities)
 
-  function addActivity(details) {
-    const activity = {
+  function addActivities(detailsList) {
+    const newActivities = detailsList.map((details) => ({
       ...details,
       id: crypto.randomUUID(),
-    }
+    }))
 
-    setActivities((current) => [...current, activity])
+    setActivities((current) => [...current, ...newActivities])
   }
 
   function renameActivity(activityId, newName) {
@@ -79,7 +79,7 @@ function App() {
       <WeeklyCalendar 
         heading="Calendar" 
         activities={activities}
-        onCreateActivity={addActivity}
+        onCreateActivities={addActivities}
         onRenameActivity={renameActivity}
         onEraseActivityTime={eraseActivityTime}
         onResizeActivity={resizeActivity}

@@ -8,6 +8,7 @@ import { resizeInterval } from './calendarIntervals.js'
 import {
     getSlotAtPosition,
     getSelectionInterval,
+    getDatedSelection,
 } from "./calendarSelection.js"
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour)
@@ -29,12 +30,46 @@ function getPointerMinutes(event, column = event.currentTarget) {
     return ((event.clientY - bounds.top) / column.clientHeight * 1440)
 }
 
+function getAddFocus(event, draft) {
+    const element = document.elementFromPoint(
+        event.clientX,
+        event.clientY,
+    )
+    const column = element?.closest('.day-column')
+
+    if (
+        !column ||
+        column.parentElement !== event.currentTarget.parentElement
+    ) {
+        return null
+    }
+
+    const date = column.dataset.date
+    const allowedDates = [
+        shiftDate(draft.date, -1),
+        draft.date,
+        shiftDate(draft.date, 1),
+    ]
+
+    if (!allowedDates.includes(date)) return null
+
+    const bounds = column.getBoundingClientRect()
+
+    return {
+        date,
+        slot: getSlotAtPosition(
+        event.clientY - bounds.top,
+        column.clientHeight,
+        ),
+    }
+}
+
 /**
  * Render the selected weekly calendar.
  * 
  * @param heading    the name of the heading shown at the top
  * @param activities the sample activity being displayed
- * @param onCreateActivity the function to add new activities
+ * @param onCreateActivities the function to add new activities
  * @param onRenameActivity the function to rename activities
  * @param onEraseActivityTime the function to erase activities' intervals
  * @param onResizeActivity the function to resize activities' intervals
@@ -42,7 +77,7 @@ function getPointerMinutes(event, column = event.currentTarget) {
 function WeeklyCalendar({ 
     heading, 
     activities, 
-    onCreateActivity,
+    onCreateActivities,
     onRenameActivity,
     onEraseActivityTime,
     onResizeActivity,
@@ -51,9 +86,17 @@ function WeeklyCalendar({
     const days = getWeekDays(selectedDate)
 
     const [draft, setDraft] = useState(null)
-    const draftInterval = draft
-        ? getSelectionInterval(draft.anchorSlot, draft.focusSlot)
-        : null
+    const draftIntervals = !draft
+        ? []
+        : draft.mode === 'add'
+            ? getDatedSelection(
+                { date: draft.date, slot: draft.anchorSlot },
+                { date: draft.focusDate, slot: draft.focusSlot },
+            )
+            : [{
+                date: draft.date,
+                ...getSelectionInterval(draft.anchorSlot, draft.focusSlot),
+            }]
 
     const [activityName, setActivityName] = useState('')
 
@@ -90,6 +133,7 @@ function WeeklyCalendar({
         setDraft({
             date,
             anchorSlot: slot,
+            focusDate: date,
             focusSlot: slot,
             mode,
             activityId: mode === 'erase' ? selectedActivity.id : null,
@@ -106,6 +150,24 @@ function WeeklyCalendar({
             setResizeDraft((current) =>
                 current ? { ...current, minutes } : current
             )
+            return
+        }
+
+        if (draft?.mode === 'add') {
+            const focus = getAddFocus(event, draft)
+
+            if (focus) {
+                setDraft((current) =>
+                current
+                    ? {
+                        ...current,
+                        focusDate: focus.date,
+                        focusSlot: focus.slot,
+                    }
+                    : current
+                )
+            }
+
             return
         }
 
@@ -132,6 +194,22 @@ function WeeklyCalendar({
             )
 
             setResizeDraft(null)
+            return
+        }
+
+        if (draft?.mode === 'add') {
+            const focus = getAddFocus(event, draft)
+
+            event.currentTarget.releasePointerCapture(event.pointerId)
+
+            if (focus) {
+                setDraft({
+                ...draft,
+                focusDate: focus.date,
+                focusSlot: focus.slot,
+                })
+            }
+
             return
         }
 
@@ -162,12 +240,12 @@ function WeeklyCalendar({
         const name = activityName.trim()
         if (!draft || draft.mode !== 'add' || !name) return
 
-        onCreateActivity({
-            name,
-            date: draft.date,
-            startMinutes: draftInterval.startMinutes,
-            endMinutes: draftInterval.endMinutes,
-        })
+        onCreateActivities(
+            draftIntervals.map((interval) => ({
+                ...interval,
+                name,
+            }))
+        )
 
         cancelSelection()
     }
@@ -319,6 +397,7 @@ function WeeklyCalendar({
                                     setDraft(null)
                                     setResizeDraft(null)
                                 }}
+                                data-date={day.date}
                             >
                                 {
                                     activities
@@ -383,20 +462,22 @@ function WeeklyCalendar({
                                         </div>)
                                 }
 
-                                {draft?.date === day.date && (
-                                    <div
+                                {draftIntervals
+                                    .filter((interval) => interval.date === day.date)
+                                    .map((interval) => (
+                                        <div
+                                        key={interval.date}
                                         className={
                                             draft.mode === 'erase'
-                                                ? 'selection-preview erase-preview'
-                                                : 'selection-preview'
+                                            ? 'selection-preview erase-preview'
+                                            : 'selection-preview'
                                         }
                                         style={{
-                                            top: draftInterval.startMinutes,
-                                            height: 
-                                                draftInterval.endMinutes - draftInterval.startMinutes,
+                                            top: interval.startMinutes,
+                                            height: interval.endMinutes - interval.startMinutes,
                                         }}
-                                    />
-                                )}
+                                        />
+                                ))}
                             </div>
                         ))}
                     </div>
@@ -446,7 +527,8 @@ function WeeklyCalendar({
             {draft?.mode === 'add' && (
                 <form className="activity-form" onSubmit={submitActivity}>
                     <p>
-                        New activity on <time dateTime={draft.date}>{draft.date}</time>
+                        New activity on{' '}
+                        {draftIntervals.map((interval) => interval.date).join(' → ')}
                     </p>
 
                     <label>
