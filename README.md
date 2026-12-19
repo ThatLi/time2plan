@@ -1,9 +1,28 @@
 # Time2Plan
 
+Version **1.0.0** implements the confirmed feature set. See
+[the acceptance review](ACCEPTANCE_REVIEW.md) for browser versions, evidence,
+fixes, and remaining usability/accessibility work.
+
 A local React activity planner with quarter-hour scheduling, overlapping activities,
 IndexedDB autosaving, JSON backup/restore, and offline reopening after preparation.
 Inspired by When2meet's time-grid interaction. Calendar records stay in the current
 browser profile and origin; there is no application backend or synchronization.
+
+## Using the calendar
+
+Choose a week with Previous Week, Today, Next Week, or the date picker. In Add
+mode, drag over time, enter a name, and save. Click an activity name to edit it or
+drag its start/end handles. Exact times appear in the selection summary.
+
+In Erase mode, select an activity by name, then drag over its date to trim, split,
+or remove its time. Other overlapping activities stay unchanged. Resize handles
+are available in Add mode so they do not interfere with erasing.
+
+To cross midnight, hold the pointer while scrolling from late time on one date
+to early time on its neighbor (or reverse). Show boundary days exposes the
+previous Sunday and following Monday. A selection creates two dated entries.
+Dates from 0001-01-01 through 9999-12-31 are supported.
 
 ## Development
 
@@ -69,6 +88,9 @@ npm test
 npm run lint
 npm run build
 npm run test:offline
+npm run test:acceptance
+npm run test:acceptance:edge
+npm run test:acceptance:firefox
 ```
 
 The first command runs the scheduling, backup, build-manifest, service-worker,
@@ -84,6 +106,13 @@ HTTP caching disabled. It checks initial preparation, repair of missing assets,
 failed and successful updates, server-off reopening, persisted offline edits,
 and offline JSON export/import. It does not access your normal browser profile.
 Run it after building. Test profiles and deployment copies are cleaned up.
+
+The three acceptance commands additionally exercise real calendar drags,
+navigation, overlapping edits, cross-midnight/boundary selections, narrow-window
+alignment, save failure/retry, and invalid/failed/empty replacement imports.
+The first uses Chrome (or Edge as a fallback); the second explicitly uses Edge on
+Windows; the third uses Firefox's native WebDriver BiDi support. Set `FIREFOX_PATH`
+if Firefox is not found automatically. No test driver dependencies are installed.
 
 For a manual check in Firefox or another browser:
 

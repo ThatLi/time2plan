@@ -75,7 +75,6 @@
 .day-column {
   height: 1440px;
   border-left: 1px solid #d1d5db;
-  border-bottom: 1px solid #d1d5db;
   background-image:
     repeating-linear-gradient(
       to bottom,
@@ -102,6 +101,12 @@
   color: #475569;
   font-size: 0.7rem;
   font-weight: normal;
+}
+
+.unavailable-day {
+  background-color: #f1f5f9;
+  color: #64748b;
+  cursor: not-allowed;
 }
 
 .activity {

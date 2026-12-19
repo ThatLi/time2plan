@@ -1,14 +1,15 @@
-// Optional end-to-end check using an isolated Chrome/Edge profile and Node's
+// Optional end-to-end check using an isolated Chrome/Edge/Firefox profile and Node's
 // built-in WebSocket. No application data from the user's browser is accessed.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { access, cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { access, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { extname, join, resolve, sep } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { prepareOffline } from './prepare-offline.js'
+import { runCalendarAcceptance } from './calendar-acceptance.js'
 
 const project = fileURLToPath(new URL('../', import.meta.url))
 const temporary = await mkdtemp(join(tmpdir(), 'time2plan-browser-'))
@@ -18,6 +19,9 @@ let socket
 let serverListening = false
 let nextId = 0
 const pending = new Map()
+const firefox = process.argv.includes('--firefox')
+const edge = process.argv.includes('--edge')
+let firefoxCapabilities
 
 const server = createServer(async (request, response) => {
   try {
@@ -47,7 +51,7 @@ async function until(check, label, timeout = 20000) {
   throw new Error(`Timed out: ${label}`)
 }
 
-function command(method, params = {}, sessionId) {
+function send(method, params = {}, sessionId) {
   return new Promise((resolveCommand, reject) => {
     const id = ++nextId
     const timer = setTimeout(() => {
@@ -60,6 +64,54 @@ function command(method, params = {}, sessionId) {
     })
     socket.send(JSON.stringify({ id, method, params, sessionId }))
   })
+}
+
+// Keep the cases identical across Chromium's CDP and Firefox's native BiDi.
+async function command(method, params = {}, sessionId) {
+  if (!firefox) return send(method, params, sessionId)
+  const context = sessionId
+  switch (method) {
+    case 'Browser.getVersion': return { product: `Firefox/${firefoxCapabilities.browserVersion}` }
+    case 'Browser.setDownloadBehavior':
+    case 'Page.enable':
+    case 'Network.enable':
+    case 'Network.setCacheDisabled': return {}
+    case 'Target.createTarget': {
+      const result = await send('browsingContext.create', { type: 'tab' })
+      return { targetId: result.context }
+    }
+    case 'Target.attachToTarget': return { sessionId: params.targetId }
+    case 'Target.closeTarget': return send('browsingContext.close', { context: params.targetId })
+    case 'Page.navigate': return send('browsingContext.navigate', { context, url: params.url, wait: 'complete' })
+    case 'Page.reload': return send('browsingContext.reload', { context, wait: 'complete' })
+    case 'Emulation.setDeviceMetricsOverride': return send('browsingContext.setViewport', {
+      context, viewport: { width: params.width, height: params.height }, devicePixelRatio: 1,
+    })
+    case 'Runtime.evaluate': {
+      const result = await send('script.evaluate', {
+        expression: `(async () => JSON.stringify(await eval(${JSON.stringify(params.expression)})))()`,
+        target: { context }, awaitPromise: true, userActivation: true,
+      })
+      if (result.type === 'exception') return { exceptionDetails: result.exceptionDetails }
+      return { result: { value: result.result.type === 'undefined' ? undefined : JSON.parse(result.result.value) } }
+    }
+    case 'Input.dispatchMouseEvent': {
+      const action = params.type === 'mouseMoved'
+        ? { type: 'pointerMove', x: Math.round(params.x), y: Math.round(params.y), duration: 30, origin: 'viewport' }
+        : { type: params.type === 'mousePressed' ? 'pointerDown' : 'pointerUp', button: 0 }
+      return send('input.performActions', { context, actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [action] }] })
+    }
+    case 'DOM.getDocument': return { root: { nodeId: 0 } }
+    case 'DOM.querySelector': {
+      const result = await send('script.evaluate', {
+        expression: `document.querySelector(${JSON.stringify(params.selector)})`, target: { context }, awaitPromise: false,
+      })
+      return { nodeId: result.result.sharedId }
+    }
+    case 'DOM.setFileInputFiles': return send('input.setFiles', { context, element: { sharedId: params.nodeId }, files: params.files })
+    case 'Browser.close': return send('browser.close')
+    default: throw new Error(`Browser adapter does not support ${method}`)
+  }
 }
 
 async function evaluate(page, expression) {
@@ -80,6 +132,7 @@ async function pageAt(url) {
   await command('Page.enable', {}, sessionId)
   await command('Network.enable', {}, sessionId)
   await command('Network.setCacheDisabled', { cacheDisabled: true }, sessionId)
+  await command('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1800, deviceScaleFactor: 1, mobile: false }, sessionId)
   await command('Page.navigate', { url }, sessionId)
   return page
 }
@@ -102,7 +155,9 @@ async function rename(page, from, to) {
 }
 
 try {
-  const candidates = [process.env.CHROME_PATH,
+  const candidates = firefox ? [process.env.FIREFOX_PATH,
+    'C:\\Program Files (x86)\\Mozilla Firefox\\firefox.exe', 'C:\\Program Files\\Mozilla Firefox\\firefox.exe', '/usr/bin/firefox',
+  ].filter(Boolean) : edge ? ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'] : [process.env.CHROME_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -111,24 +166,46 @@ try {
   for (const candidate of candidates) {
     try { await access(candidate); executable = candidate; break } catch { /* Try the next installed browser. */ }
   }
-  if (!executable) throw new Error('Set CHROME_PATH to an installed Chrome or Edge executable')
+  if (!executable) throw new Error('Set CHROME_PATH or FIREFOX_PATH to an installed browser executable')
+
+  const downloads = join(temporary, 'downloads')
+  await mkdir(downloads, { recursive: true })
+  if (firefox) {
+    await mkdir(join(temporary, 'profile'), { recursive: true })
+    const preferences = {
+      'browser.cache.disk.enable': false,
+      'browser.cache.memory.enable': false,
+      'browser.startup.homepage': 'about:blank',
+      'browser.download.folderList': 2,
+      'browser.download.dir': downloads,
+      'browser.download.useDownloadDir': true,
+      'browser.helperApps.neverAsk.saveToDisk': 'application/json',
+      'browser.download.always_ask_before_handling_new_types': false,
+    }
+    await writeFile(join(temporary, 'profile', 'user.js'), Object.entries(preferences)
+      .map(([key, value]) => `user_pref(${JSON.stringify(key)}, ${JSON.stringify(value)});`).join('\n'))
+  }
 
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
   serverListening = true
   const origin = `http://127.0.0.1:${server.address().port}`
   const endpoint = await new Promise((resolveEndpoint, reject) => {
-    browser = spawn(executable, [
+    browser = spawn(executable, firefox ? [
+      '--headless', '-no-remote', '-profile', join(temporary, 'profile'), '--remote-debugging-port', '0', 'about:blank',
+    ] : [
       '--headless=new', '--no-first-run', '--no-default-browser-check',
       '--disable-extensions', '--disable-background-networking',
       `--user-data-dir=${join(temporary, 'profile')}`,
       '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', 'about:blank',
-    ], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
+    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
     const timer = setTimeout(() => reject(new Error('Headless browser did not start')), 20000)
     browser.once('error', (error) => { clearTimeout(timer); reject(error) })
-    browser.stderr.on('data', (chunk) => {
-      const match = chunk.toString().match(/DevTools listening on (ws:\/\/\S+)/)
-      if (match) { clearTimeout(timer); resolveEndpoint(match[1]) }
-    })
+    const inspect = (chunk) => {
+      const match = chunk.toString().match(firefox ? /WebDriver BiDi listening on (ws:\/\/\S+)/ : /DevTools listening on (ws:\/\/\S+)/)
+      if (match) { clearTimeout(timer); resolveEndpoint(firefox ? `${match[1].replace(/\/$/, '')}/session` : match[1]) }
+    }
+    browser.stderr.on('data', inspect)
+    browser.stdout.on('data', inspect)
   })
   socket = new WebSocket(endpoint)
   await new Promise((done, reject) => { socket.onopen = done; socket.onerror = reject })
@@ -137,15 +214,34 @@ try {
     const call = pending.get(message.id)
     if (!call) return
     pending.delete(message.id)
-    if (message.error) call.reject(new Error(JSON.stringify(message.error)))
+    if (message.error) call.reject(new Error(`${JSON.stringify(message.error)} ${message.message || ''}`))
     else call.resolve(message.result)
   }
 
-  const downloads = join(temporary, 'downloads')
+  if (firefox) firefoxCapabilities = (await send('session.new', { capabilities: { alwaysMatch: {} } })).capabilities
+  console.log(`BROWSER: ${(await command('Browser.getVersion')).product}`)
   await command('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads })
   let page = await pageAt(`${origin}/`)
   await ready(page)
   console.log('PASS: production app installs its worker and confirms the full cache')
+
+  if (process.argv.includes('--acceptance')) {
+    let held = false
+    await runCalendarAcceptance({
+      evaluate: (expression) => evaluate(page, expression),
+      viewport: (width, height) => command('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, page.sessionId),
+      reload: () => command('Page.reload', {}, page.sessionId),
+      pointer: async (type, point) => {
+        if (type === 'down') held = true
+        if (type === 'up') held = false
+        await command('Input.dispatchMouseEvent', {
+          type: { move: 'mouseMoved', down: 'mousePressed', up: 'mouseReleased' }[type],
+          x: point.x, y: point.y, button: held || type === 'up' ? 'left' : 'none', buttons: held ? 1 : 0, clickCount: 1,
+        }, page.sessionId)
+      },
+    })
+    await ready(page)
+  }
 
   await evaluate(page, `(async () => {
     const date = new Date();
@@ -200,6 +296,8 @@ try {
   await until(() => evaluate(page, 'document.body.textContent.includes("An app update is ready")'), 'waiting-update notice')
   assert.ok(await evaluate(page, 'document.body.textContent.includes("Offline browser check")'))
   await command('Target.closeTarget', { targetId: page.targetId })
+  // Allow the browser to finish removing the closed worker client before reopening.
+  await new Promise(done => setTimeout(done, 300))
   page = await pageAt(`${origin}/`)
   await ready(page)
   await command('Page.reload', {}, page.sessionId)
@@ -221,14 +319,17 @@ try {
 
   await evaluate(page, `[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Export backup').click()`)
   let backupPath
+  let backup
   await until(async () => {
     try {
       const name = (await readdir(downloads)).find((file) => file.endsWith('.json'))
       if (name) backupPath = join(downloads, name)
-      return Boolean(name)
+      if (!name) return false
+      // Firefox can expose the destination before its download has finished.
+      backup = JSON.parse(await readFile(backupPath, 'utf8'))
+      return true
     } catch { return false }
   }, 'offline backup download')
-  const backup = JSON.parse(await readFile(backupPath, 'utf8'))
   assert.equal(backup.activities[0].name, 'Renamed while offline')
   await rename(page, 'Renamed while offline', 'Temporary edit before import')
   const { root: documentNode } = await command('DOM.getDocument', {}, page.sessionId)

@@ -54,5 +54,5 @@ export function resizeInterval(interval, boundary, minutes) {
         }
     }
 
-    throw new Error(`Unknownn boundary: ${boundary}`)
+    throw new Error(`Unknown boundary: ${boundary}`)
 }

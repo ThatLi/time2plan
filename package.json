@@ -1,11 +1,14 @@
 {
   "name": "time2plan",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "test": "node --test src/*.test.js scripts/*.test.js",
     "test:offline": "node scripts/check-offline-browser.js",
+    "test:acceptance": "node scripts/check-offline-browser.js --acceptance",
+    "test:acceptance:edge": "node scripts/check-offline-browser.js --acceptance --edge",
+    "test:acceptance:firefox": "node scripts/check-offline-browser.js --acceptance --firefox",
     "dev": "vite",
     "build": "vite build && node scripts/prepare-offline.js",
     "lint": "eslint .",
