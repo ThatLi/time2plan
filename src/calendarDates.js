@@ -3,11 +3,15 @@
  * return '-' separated date key
  */
 function formatDateKey(date) {
-    const year = date.getFullYear()
+    const year = String(date.getFullYear()).padStart(4, '0')
     const month = String(date.getMonth() + 1).padStart(2, '0')
     const day = String(date.getDate()).padStart(2, '0')
 
     return `${year}-${month}-${day}`
+}
+
+function parseDateKey(dateKey) {
+    return new Date(`${dateKey}T12:00:00`)
 }
 
 /**
@@ -15,8 +19,7 @@ function formatDateKey(date) {
  * return WeekDay object format used by Calendar
  */
 export function getWeekDays(dateKey) {
-    const [year, month, day] = dateKey.split('-').map(Number)
-    const monday = new Date(year, month - 1, day, 12) // month from 0, noon
+    const monday = parseDateKey(dateKey)
 
     // Convert Sunday-Saturday (0-6) -> Monday-Sunday (0-6)
     const daySinceMonday = (monday.getDay() + 6) % 7
@@ -37,8 +40,7 @@ export function getWeekDays(dateKey) {
  * Change the given '-' separated date key by numberOfDays
  */
 export function shiftDate(dateKey, numberOfDays) {
-    const [year, month, day] = dateKey.split('-').map(Number)
-    const date = new Date(year, month - 1, day, 12)
+    const date = parseDateKey(dateKey)
 
     date.setDate(date.getDate() + numberOfDays)
 
