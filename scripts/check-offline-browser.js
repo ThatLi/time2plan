@@ -12,7 +12,7 @@ import { prepareOffline } from './prepare-offline.js'
 import { runCalendarAcceptance } from './calendar-acceptance.js'
 
 const project = fileURLToPath(new URL('../', import.meta.url))
-const basePath = '/time2plan/'
+const basePath = '/'
 const temporary = await mkdtemp(join(tmpdir(), 'time2plan-browser-'))
 let root = join(project, 'dist')
 let browser

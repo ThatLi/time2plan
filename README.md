@@ -1,13 +1,10 @@
 # Time2Plan
 
-Version **1.0.0** implements the confirmed feature set. See
-[the acceptance review](ACCEPTANCE_REVIEW.md) for browser versions, evidence,
-fixes, and remaining usability/accessibility work.
+Version **1.0.0**.
 
 A local React activity planner with quarter-hour scheduling, overlapping activities,
 IndexedDB autosaving, JSON backup/restore, and offline reopening after preparation.
-Inspired by When2meet's time-grid interaction. Calendar records stay in the current
-browser profile and origin; there is no application backend or synchronization.
+Inspired by When2meet's time-grid interaction. 
 
 ## Using the calendar
 
@@ -42,12 +39,8 @@ npm run preview -- --port 4173 --strictPort
 ```
 
 Open the printed localhost URL online and wait for **Ready to reopen offline**.
-The app is served under `/time2plan/`, including during development and preview
-(for example, `http://localhost:4173/time2plan/`).
-If preview still shows the older app previously hosted at `/`, export a backup,
-unregister that old root-scoped worker in DevTools, close the app tabs, and reopen
-`/time2plan/`. Unregistering a worker does not delete IndexedDB; avoid clearing
-site storage unless you intend to remove saved records.
+The app is served at `/`, including during development and preview
+(for example, `http://localhost:4173/`).
 Also wait for **Saved in this browser** before closing a calendar with new changes.
 The app can then reopen at that same URL without the preview server or internet.
 A deployed static copy needs HTTPS; localhost is supported for local testing.
@@ -71,32 +64,6 @@ If offline files are missing, the status stays unconfirmed. Reconnect and use
 **Retry offline setup**; an update notice may require closing/reopening first.
 Readiness is a point-in-time check of application assets, separate from the
 calendar's save status. Browser storage availability can change later.
-
-## GitHub Pages deployment
-
-The Vite base path is `/time2plan/`, for a project site at
-`https://USERNAME.github.io/time2plan/`.
-
-1. In the GitHub repository, open **Settings → Pages** and set the deployment
-   **Source** to **GitHub Actions**.
-2. Push these files to `main`, or run **Deploy Time2Plan to GitHub Pages** from the
-   Actions tab once the workflow is on the default branch.
-3. Open the URL shown by the successful deployment. Wait for **Ready to reopen
-   offline** and **Saved in this browser**, then verify normal offline reopening.
-
-`.github/workflows/deploy.yml` installs locked dependencies with Node 26, runs
-lint/tests, builds with `npm run build`, and publishes only `dist/`. That full
-build command also generates the service worker's offline manifest. Deployment
-uses the `github-pages` environment and the workflow's built-in token; no personal
-access token is needed. Build failures prevent deployment.
-
-The workflow runs on pushes to `main` and by manual dispatch. If the repository
-name or hosting path changes, update Vite's `base` and the browser check's
-`basePath` together. Deployment serves app files; calendar records remain
-in each visitor's browser. Export/import a JSON backup to move data from localhost.
-
-See the [Vite Pages guide](https://vite.dev/guide/static-deploy.html#github-pages)
-and [GitHub's workflow documentation](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).
 
 ## How caching works
 
@@ -153,7 +120,3 @@ For a manual check in Firefox or another browser:
 3. Close/reopen again and verify the edit; export and restore a test backup offline.
 4. To check updates, restart preview, make a visible source change, build, and use
    Check for app updates. Wait for the notice and follow the save/close/reopen flow.
-
-Confirmed requirements are in `TIME2PLAN_OVERVIEW.md`; learning milestones and
-known limitations are in `LEARNING_PROGRESS.md`. Material under `ref/` is study
-material, not a bundled application dependency.
