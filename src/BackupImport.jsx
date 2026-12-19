@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { parseBackup } from './calendarBackup.js'
 
-function BackupImport() {
+function BackupImport({ onReplaceCalendar, isImporting }) {
     const [check, setCheck] = useState({
         status: 'idle',
         activities: [],
@@ -39,13 +39,34 @@ function BackupImport() {
         }
     }
 
+    async function replaceCalendar() {
+        if (check.status !== 'valid' || isImporting) return
+
+        setCheck((current) => ({ ...current, error: '' }))
+
+        try {
+            await onReplaceCalendar(check.activities)
+
+            setCheck({
+                status: 'imported',
+                activities: [],
+                error: '',
+            })
+        } catch (error) {
+            setCheck((current) => ({
+                ...current,
+                error: String(error),
+            }))
+        }
+    }
+
     return (
         <section aria-labelledby="backup-import-heading">
             <h2 id="backup-import-heading">Backup import</h2>
             <p>Checking a backup does not change your calendar.</p>
 
             <form onSubmit={checkBackup}>
-                <fieldset disabled={check.status === 'reading'}>
+                <fieldset disabled={check.status === 'reading' || isImporting}>
                     <legend>Choose a backup</legend>
 
                     <label>
@@ -72,13 +93,32 @@ function BackupImport() {
             )}
 
             {check.status === 'valid' && (
+                <div>
+                    <p>
+                        Valid backup: {check.activities.length} activities.
+                    </p>
+
+                    <p>
+                        Replacement overwrites all current activities.
+                    </p>
+
+                    <button
+                        type="button"
+                        disabled={isImporting}
+                        onClick={replaceCalendar}
+                    >
+                        Replace calendar
+                    </button>
+                </div>
+            )}
+
+            {check.status === 'imported' && (
                 <p role="status">
-                    Valid backup: {check.activities.length} activities.
-                    {' '}Your calendar has not changed.
+                    Calendar replaced and saved in this browser.
                 </p>
             )}
 
-            {check.status === 'error' && (
+            {check.error && (
                 <p role="alert">{check.error}</p>
             )}
         </section>

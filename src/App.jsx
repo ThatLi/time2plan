@@ -24,6 +24,9 @@ function App() {
   const [saveError, setSaveError] = useState(null)
   const [saveAttempt, setSaveAttempt] = useState(0)
 
+  const [isImporting, setIsImporting] = useState(false)
+  const [calendarRevision, setCalendarRevision] = useState(0)
+
   useEffect(() => {
     let active = true
 
@@ -55,6 +58,7 @@ function App() {
   useEffect(() => {
     if (
       loadState.status !== 'ready' ||
+      isImporting ||
       activities === savedActivities
     ) {
       return
@@ -81,7 +85,13 @@ function App() {
     return () => {
       active = false
     }
-  }, [activities, savedActivities, loadState.status, saveAttempt])
+  }, [
+    activities, 
+    savedActivities, 
+    loadState.status, 
+    saveAttempt,
+    isImporting,
+  ])
 
   function addActivities(detailsList) {
     const newActivities = detailsList.map((details) => ({
@@ -133,6 +143,21 @@ function App() {
     )
   }
 
+  async function replaceCalendar(importedActivities) {
+    setIsImporting(true)
+
+    try {
+      await queueActivitiesSave(importedActivities)
+
+      setActivities(importedActivities)
+      setSavedActivities(importedActivities)
+      setSaveError(null)
+      setCalendarRevision((current) => current + 1)
+    } finally {
+      setIsImporting(false)
+    }
+  }
+
   const isSaved = activities === savedActivities
   const currentSaveError =
     saveError?.snapshot === activities
@@ -160,11 +185,13 @@ function App() {
       {loadState.status === 'ready' && (
         <>
           <p role="status">
-            {isSaved
-              ? 'Saved in this browser.'
-              : currentSaveError
-                ? 'Changes are not saved.'
-                : 'Saving… Keep this page open.'}
+            {isImporting
+              ? 'Replacing calendar… Keep this page open.'
+              : isSaved
+                ? 'Saved in this browser.'
+                : currentSaveError
+                  ? 'Changes are not saved.'
+                  : 'Saving… Keep this page open.'}
           </p>
 
           {!isSaved && currentSaveError && (
@@ -177,6 +204,7 @@ function App() {
                   setSaveError(null)
                   setSaveAttempt((current) => current + 1)
                 }}
+                disabled={isImporting}
               >
                 Retry saving
               </button>
@@ -190,16 +218,22 @@ function App() {
             Export backup
           </button>
 
-          <BackupImport />
-
-          <WeeklyCalendar
-            heading="Calendar"
-            activities={activities}
-            onCreateActivities={addActivities}
-            onRenameActivity={renameActivity}
-            onEraseActivityTime={eraseActivityTime}
-            onResizeActivity={resizeActivity}
+          <BackupImport 
+            onReplaceCalendar={replaceCalendar}
+            isImporting={isImporting}
           />
+
+          <div inert={isImporting}>
+            <WeeklyCalendar
+              key={calendarRevision}
+              heading="Calendar"
+              activities={activities}
+              onCreateActivities={addActivities}
+              onRenameActivity={renameActivity}
+              onEraseActivityTime={eraseActivityTime}
+              onResizeActivity={resizeActivity}
+            />
+          </div>
         </>
       )}
     </main>
