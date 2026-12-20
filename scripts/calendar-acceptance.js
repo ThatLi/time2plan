@@ -159,6 +159,25 @@ export async function runCalendarAcceptance(driver) {
   await e('document.querySelector(".calendar-scroll").scrollLeft = 0')
   log('a narrow desktop window scrolls horizontally with headings and columns aligned')
 
+  await importRecords([
+    { id: 'layout-a', name: 'Layout A', date: '2026-12-14', startMinutes: 480, endMinutes: 540 },
+    { id: 'layout-b', name: 'Layout B', date: '2026-12-14', startMinutes: 510, endMinutes: 570 },
+    { id: 'layout-c', name: 'Layout C', date: '2026-12-14', startMinutes: 540, endMinutes: 600 },
+    { id: 'layout-d', name: 'Layout D', date: '2026-12-14', startMinutes: 600, endMinutes: 660 },
+  ])
+  assert.ok(await e(`(() => {
+    const column = document.querySelector('.day-column[data-date="2026-12-14"]');
+    const rects = ['Layout A', 'Layout B', 'Layout C', 'Layout D'].map(name =>
+      [...column.querySelectorAll('.activity')].find(el => el.querySelector('button').textContent === name).getBoundingClientRect());
+    const width = column.clientWidth;
+    return rects.slice(0, 3).every(rect => Math.abs(rect.width - (width / 2 - 4)) < 1)
+      && Math.abs(rects[3].width - (width - 4)) < 1
+      && Math.abs(rects[0].left - rects[2].left) < 1
+      && rects[0].right <= rects[1].left;
+  })()`))
+  await importRecords([])
+  log('overlap chains share two lanes, reuse freed lanes, and adjacent separate entries use full width')
+
   await add('  Focus "学"  ', '2026-12-14', 540, '2026-12-14', 615)
   let records = await snapshot()
   assert.deepEqual(records.map(({ name, date, startMinutes, endMinutes }) => ({ name, date, startMinutes, endMinutes })), [

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getWeekDays, shiftDate, getTodayDateKey, isValidDateKey, MIN_DATE, MAX_DATE } from './calendarDates.js'
 import { resizeInterval } from './calendarIntervals.js'
+import { layoutDayActivities } from './calendarLayout.js'
 import { getSlotAtPosition, getSelectionInterval, getDatedSelection } from './calendarSelection.js'
 
 const hours = Array.from({ length: 24 }, (_, hour) => hour)
@@ -241,14 +242,16 @@ function WeeklyCalendar({ controlsContainer, activities, onCreateActivities, onR
                   onLostPointerCapture={(event) => {
                     if (gesture.current?.id === event.pointerId && gesture.current.column === event.currentTarget) cancelSelection()
                   }}>
-                  {activities.filter((activity) => activity.date === day.date).map((activity, index, dayActivities) => {
-                    const interval = resizeDraft?.activity.id === activity.id
+                  {layoutDayActivities(activities.filter((activity) => activity.date === day.date).map((activity) =>
+                    resizeDraft?.activity.id === activity.id
                       ? resizeInterval(resizeDraft.activity, resizeDraft.boundary, resizeDraft.minutes) : activity
+                  )).map(({ activity, lane, laneCount }) => {
+                    const interval = activity
                     return (
                       <div key={activity.id} className={`activity${selectedActivityId === activity.id ? ' activity-selected' : ''}`}
                         title={`${activity.name}: ${formatTime(interval.startMinutes)}–${formatTime(interval.endMinutes)}`}
                         style={{ top: `${interval.startMinutes / 1440 * 100}%`, height: `${(interval.endMinutes - interval.startMinutes) / 1440 * 100}%`,
-                          left: `calc(${index / dayActivities.length * 100}% + 2px)`, width: `calc(${100 / dayActivities.length}% - 4px)` }}>
+                          left: `calc(${lane / laneCount * 100}% + 2px)`, width: `calc(${100 / laneCount}% - 4px)` }}>
                         <button type="button" className="activity-name" aria-pressed={selectedActivityId === activity.id}
                           onPointerDown={(event) => event.stopPropagation()} onClick={() => {
                             cancelSelection()
