@@ -124,7 +124,22 @@ export async function runCalendarAcceptance(driver) {
     await recordsMatch((stored) => stored.length === records.length, 'imported snapshot')
   }
 
+  await fittedGrid()
+  assert.ok(await e(`(() => {
+    const scroll = document.querySelector('.calendar-scroll');
+    const day = document.querySelector('.day-column');
+    return Math.abs(scroll.scrollTop - day.clientHeight * 8 / 24) < 1;
+  })()`))
+  assert.ok(await e(`(() => {
+    const scroll = document.querySelector('.calendar-scroll');
+    scroll.scrollTop = 0;
+    const reachesMidnight = scroll.scrollTop === 0;
+    scroll.scrollTop = scroll.scrollHeight;
+    return reachesMidnight && scroll.scrollTop > document.querySelector('.day-column').clientHeight * 8 / 24;
+  })()`))
   await date('2026-12-16')
+  assert.ok(await e(`document.querySelector('.calendar-scroll').scrollTop > document.querySelector('.day-column').clientHeight * 8 / 24`))
+  log('initial view starts at 08:00, scrolls earlier/later, and navigation preserves user scrolling')
   assert.equal(await e('document.querySelector(".weekday-headings time").dateTime'), '2026-12-14')
   await click('Previous Week')
   assert.equal(await e('document.querySelector(".weekday-headings time").dateTime'), '2026-12-07')

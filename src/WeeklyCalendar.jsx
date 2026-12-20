@@ -63,6 +63,9 @@ function WeeklyCalendar({ controlsContainer, activities, onCreateActivities, onR
     observer.observe(headings)
     observer.observe(scroll)
     fitHours()
+    // Start at 08:00 after fitting the grid. The sticky headings remain visible;
+    // later fits preserve the user's scroll position rather than resetting it.
+    scroll.scrollTop = element.querySelector('.day-column').clientHeight * 8 / 24
     return () => {
       observer.disconnect()
       fitCalendar.current = null
