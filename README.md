@@ -30,3 +30,4 @@ Dates from 0001-01-01 through 9999-12-31 are supported.
     - Move calendar display to right-align 
     - Display more timeslots at once 
     - Default scroller to display starting at 8am
+    - Remove calendar heading
