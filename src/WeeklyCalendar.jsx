@@ -219,7 +219,7 @@ function WeeklyCalendar({ controlsContainer, activities, onCreateActivities, onR
   return (
     <>
       {controlsContainer && createPortal(controls, controlsContainer)}
-      <section ref={calendar} className="weekly-calendar" aria-labelledby="calendar-heading">
+      <section ref={calendar} className="weekly-calendar" aria-label="Weekly calendar">
         <div className="calendar-scroll">
           <div className="calendar-grid" style={{ '--day-count': visibleDays.length, '--calendar-min-width': `${64 + visibleDays.length * 100}px` }}>
             <div className="weekday-headings">

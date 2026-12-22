@@ -170,12 +170,11 @@ function App() {
   return (
     <main className="app">
       <div className="planner-layout">
-        <aside className="planner-sidebar" aria-labelledby="calendar-heading">
+        <aside className="planner-sidebar" aria-label="Calendar controls">
           <header>
             <h1>Time2Plan</h1>
             <p>Like when2meet, but timetable.</p>
           </header>
-          <h2 id="calendar-heading">Calendar</h2>
           <div ref={setCalendarControls} inert={isImporting} />
           <OfflineStatus />
 
