@@ -129,6 +129,10 @@ function WeeklyCalendar({ controlsContainer, activities, onCreateActivities, onR
     if (event.button !== 0 || !event.isPrimary || gesture.current || !isValidDateKey(date)) return
     if (mode === 'erase' && (!selectedActivity || selectedActivity.date !== date)) return
     cancelSelection()
+    if (mode === 'add') {
+      setSelectedActivityId(null)
+      setEditedName('')
+    }
     const slot = getPointerSlot(event)
     capture(event, event.currentTarget)
     setDraft({ date, anchorSlot: slot, focusDate: date, focusSlot: slot, mode, activityId: mode === 'erase' ? selectedActivity.id : null })
