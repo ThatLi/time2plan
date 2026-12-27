@@ -13,6 +13,16 @@ dist-ssr
 *.local
 .wrangler/
 
+# Local environment configuration
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+
+# Local agent planning records
+/docs/superpowers/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
