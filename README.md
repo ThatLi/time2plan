@@ -1,6 +1,6 @@
 # Time2Plan
 
-Version **1.1.0**.
+Version **1.2.0**.
 
 A local React activity planner with quarter-hour scheduling, overlapping activities,
 IndexedDB autosaving, JSON backup/restore, and offline reopening after preparation.
@@ -31,3 +31,8 @@ Dates from 0001-01-01 through 9999-12-31 are supported.
     - Display more timeslots at once 
     - Default scroller to display starting at 8am
     - Remove calendar heading
+- v1.2.0
+    - Cancel activity selection when selecting a new time slot
+    - Share calendar snapshots through links, with independent editable local copies
+    - Display Copy new sharing link when edits make a previously copied link outdated
+    - Add snapshot service deployment configuration and sharing/offline checks
