@@ -1,4 +1,6 @@
 import BackupImport from './BackupImport.jsx'
+import ShareCalendar from './ShareCalendar.jsx'
+import { createSharingClient, parseSharedId } from './calendarSharing.js'
 import { downloadBackup } from './calendarBackup.js'
 import { 
   subtractInterval, 
@@ -7,6 +9,9 @@ import {
 import { 
   loadActivities,
   queueActivitiesSave,
+  sharedDatabaseName,
+  loadSharedCalendar,
+  initializeSharedCalendar,
 } from './calendarStorage.js'
 import OfflineStatus from './OfflineStatus.jsx'
 import WeeklyCalendar from './WeeklyCalendar'
@@ -14,7 +19,10 @@ import './App.css'
 
 import { useEffect, useState } from 'react'
 
-function App() {
+const sharingClient = createSharingClient(import.meta.env.VITE_SHARING_API_URL ?? '')
+
+function CalendarApp({ sharedId }) {
+  const databaseName = sharedId ? sharedDatabaseName(sharedId) : 'time2plan'
   const [activities, setActivities] = useState([])
 
   const [loadState, setLoadState] = useState({
@@ -33,7 +41,15 @@ function App() {
   useEffect(() => {
     let active = true
 
-    loadActivities()
+    async function loadCalendar() {
+      if (!sharedId) return loadActivities()
+      const local = await loadSharedCalendar(sharedId)
+      if (local !== null) return local
+      const snapshot = await sharingClient.fetchSnapshot(sharedId)
+      return initializeSharedCalendar(sharedId, snapshot)
+    }
+
+    loadCalendar()
       .then((storedActivities) => {
         if (!active) return
 
@@ -56,7 +72,7 @@ function App() {
     return () => {
       active = false
     }
-  }, [])
+  }, [sharedId])
 
   useEffect(() => {
     if (
@@ -69,7 +85,7 @@ function App() {
 
     let active = true
 
-    queueActivitiesSave(activities)
+    queueActivitiesSave(activities, databaseName)
       .then(() => {
         if (!active) return
 
@@ -94,6 +110,7 @@ function App() {
     loadState.status, 
     saveAttempt,
     isImporting,
+    databaseName,
   ])
 
   function addActivities(detailsList) {
@@ -150,7 +167,7 @@ function App() {
     setIsImporting(true)
 
     try {
-      await queueActivitiesSave(importedActivities)
+      await queueActivitiesSave(importedActivities, databaseName)
 
       setActivities(importedActivities)
       setSavedActivities(importedActivities)
@@ -175,6 +192,9 @@ function App() {
             <h1>Time2Plan</h1>
             <p>Like when2meet, but timetable.</p>
           </header>
+          {sharedId && <p>Editing your local copy of a shared calendar. Changes stay in this browser.
+            {' '}<a href={import.meta.env.BASE_URL}>Open personal calendar</a>
+          </p>}
           <div ref={setCalendarControls} inert={isImporting} />
           <OfflineStatus />
 
@@ -218,12 +238,16 @@ function App() {
                 </div>
               )}
 
-              <button
-                type="button"
-                onClick={() => downloadBackup(activities)}
-              >
-                Export backup
-              </button>
+              <div className="calendar-actions">
+                <button
+                  type="button"
+                  onClick={() => downloadBackup(activities)}
+                >
+                  Export backup
+                </button>
+                <ShareCalendar activities={activities} databaseName={databaseName}
+                  client={sharingClient} disabled={isImporting} />
+              </div>
 
               <BackupImport
                 onReplaceCalendar={replaceCalendar}
@@ -249,6 +273,23 @@ function App() {
       </div>
     </main>
   )
+}
+
+function App() {
+  const [hash, setHash] = useState(() => window.location.hash)
+  useEffect(() => {
+    const update = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+  let sharedId
+  try {
+    sharedId = parseSharedId(hash)
+  } catch (error) {
+    return <main className="app"><h1>Time2Plan</h1><p role="alert">{error.message}</p>
+      <a href={import.meta.env.BASE_URL}>Open personal calendar</a></main>
+  }
+  return <CalendarApp key={sharedId ?? 'personal'} sharedId={sharedId} />
 }
 
 export default App
