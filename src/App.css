@@ -50,6 +50,27 @@
   min-width: 0;
 }
 
+.calendar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.share-calendar {
+  display: contents;
+}
+
+.share-calendar p,
+.share-calendar label {
+  flex-basis: 100%;
+  margin: 4px 0;
+}
+
+.share-calendar input {
+  width: 100%;
+}
+
 .app .weekly-calendar {
   display: flex;
   flex-direction: column;

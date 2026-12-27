@@ -180,6 +180,7 @@ export async function runCalendarAcceptance(driver) {
     { id: 'layout-c', name: 'Layout C', date: '2026-12-14', startMinutes: 540, endMinutes: 600 },
     { id: 'layout-d', name: 'Layout D', date: '2026-12-14', startMinutes: 600, endMinutes: 660 },
   ])
+  await date('2026-12-14')
   assert.ok(await e(`(() => {
     const column = document.querySelector('.day-column[data-date="2026-12-14"]');
     const rects = ['Layout A', 'Layout B', 'Layout C', 'Layout D'].map(name =>
@@ -191,6 +192,7 @@ export async function runCalendarAcceptance(driver) {
       && rects[0].right <= rects[1].left;
   })()`))
   await importRecords([])
+  await date('2026-12-14')
   log('overlap chains share two lanes, reuse freed lanes, and adjacent separate entries use full width')
 
   await add('  Focus "学"  ', '2026-12-14', 540, '2026-12-14', 615)
@@ -200,6 +202,17 @@ export async function runCalendarAcceptance(driver) {
   ])
   await add('Overlap', '2026-12-14', 555, '2026-12-14', 585)
   assert.equal((await snapshot()).length, 2)
+  const beforeNewSelection = await snapshot()
+  await choose('Focus "学"')
+  await fill('input[name=editedName]', 'Unsubmitted rename')
+  await drag('2026-12-14', 720, '2026-12-14', 750)
+  assert.ok(await e('Boolean(document.querySelector("input[name=activityName]"))'))
+  assert.equal(await e('document.querySelector("input[name=editedName]")'), null)
+  assert.equal(await e('document.querySelectorAll(".activity-selected, .resize-handle, .activity-name[aria-pressed=true]").length'), 0)
+  await click('Cancel')
+  assert.equal(await e('document.querySelector("input[name=editedName]")'), null)
+  assert.deepEqual(await snapshot(), beforeNewSelection)
+  log('selecting new time clears the selected activity and rename draft without changing saved activities')
   await choose('Focus "学"')
   await fill('input[name=editedName]', 'Renamed')
   await click('Save name')

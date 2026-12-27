@@ -7,6 +7,7 @@
     "test": "node --test src/*.test.js scripts/*.test.js",
     "test:offline": "node scripts/check-offline-browser.js",
     "test:acceptance": "node scripts/check-offline-browser.js --acceptance",
+    "test:sharing": "node scripts/check-offline-browser.js --sharing --acceptance",
     "test:acceptance:edge": "node scripts/check-offline-browser.js --acceptance --edge",
     "test:acceptance:firefox": "node scripts/check-offline-browser.js --acceptance --firefox",
     "dev": "vite",
