@@ -1,6 +1,8 @@
-function openCalendarDatabase() {
+import { parseSharedId } from './calendarSharing.js'
+
+function openCalendarDatabase(databaseName = 'time2plan') {
     return new Promise((resolve, reject) => {
-        const request = indexedDB.open('time2plan', 1)
+        const request = indexedDB.open(databaseName, 1)
 
         request.onupgradeneeded = () => {
         const database = request.result
@@ -9,6 +11,9 @@ function openCalendarDatabase() {
             database.createObjectStore('activities', {
             keyPath: 'id',
             })
+        }
+        if (databaseName !== 'time2plan' && !database.objectStoreNames.contains('metadata')) {
+            database.createObjectStore('metadata')
         }
         }
 
@@ -23,8 +28,8 @@ function openCalendarDatabase() {
     })
 }
 
-export async function loadActivities() {
-    const database = await openCalendarDatabase()
+export async function loadActivities(databaseName = 'time2plan') {
+    const database = await openCalendarDatabase(databaseName)
 
     try {
         return await new Promise((resolve, reject) => {
@@ -51,12 +56,12 @@ export async function loadActivities() {
     }
 }
 
-export async function saveActivities(activities) {
+export async function saveActivities(activities, databaseName = 'time2plan') {
     if (!Array.isArray(activities)) {
         throw new TypeError('Activities must be an array')
     }
 
-    const database = await openCalendarDatabase()
+    const database = await openCalendarDatabase(databaseName)
 
     try {
         await new Promise((resolve, reject) => {
@@ -97,11 +102,56 @@ export async function saveActivities(activities) {
 
 let saveQueue = Promise.resolve()
 
-export function queueActivitiesSave(activities) {
+export function queueActivitiesSave(activities, databaseName = 'time2plan') {
     const pending = saveQueue
         .catch(() => undefined)
-        .then(() => saveActivities(activities))
+        .then(() => saveActivities(activities, databaseName))
 
     saveQueue = pending
     return pending
+}
+
+export function sharedDatabaseName(id) {
+    parseSharedId(`#share=${id}`)
+    return `time2plan-shared-${id}`
+}
+
+// A marker distinguishes a never-opened snapshot from an intentionally empty copy.
+export async function loadSharedCalendar(id) {
+    const databaseName = sharedDatabaseName(id)
+    const database = await openCalendarDatabase(databaseName)
+    try {
+        const initialized = await new Promise((resolve, reject) => {
+            const transaction = database.transaction('metadata', 'readonly')
+            const request = transaction.objectStore('metadata').get('initialized')
+            transaction.oncomplete = () => resolve(request.result === true)
+            transaction.onabort = () => reject(transaction.error ?? new Error('Reading shared calendar was aborted'))
+        })
+        return initialized ? await loadActivities(databaseName) : null
+    } finally {
+        database.close()
+    }
+}
+
+export async function initializeSharedCalendar(id, activities) {
+    const databaseName = sharedDatabaseName(id)
+    const database = await openCalendarDatabase(databaseName)
+    try {
+        await new Promise((resolve, reject) => {
+            const transaction = database.transaction(['activities', 'metadata'], 'readwrite')
+            transaction.oncomplete = () => resolve()
+            transaction.onabort = () => reject(transaction.error ?? new Error('Initializing shared calendar was aborted'))
+            const metadata = transaction.objectStore('metadata')
+            const request = metadata.get('initialized')
+            request.onsuccess = () => {
+                if (request.result === true) return
+                const store = transaction.objectStore('activities')
+                for (const activity of activities) store.add(activity)
+                metadata.put(true, 'initialized')
+            }
+        })
+    } finally {
+        database.close()
+    }
+    return loadActivities(databaseName)
 }

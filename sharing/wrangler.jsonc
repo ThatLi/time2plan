@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "time2plan-sharing",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "vars": {
+    "ALLOWED_ORIGINS": "https://thatli.github.io,http://localhost:5173"
+  },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "time2plan-sharing",
+    "database_id": "1034a6e0-6a1a-48d9-bfaa-1d39b303affd"
+  }],
+  "ratelimits": [{
+    "name": "PUBLISH_LIMITER",
+    "namespace_id": "1001",
+    "simple": { "limit": 10, "period": 60 }
+  }]
+}

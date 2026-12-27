@@ -23,10 +23,21 @@ const pending = new Map()
 const firefox = process.argv.includes('--firefox')
 const edge = process.argv.includes('--edge')
 let firefoxCapabilities
+let sharingService
+let originalRoot = root
 
 const server = createServer(async (request, response) => {
   try {
+    if (sharingService && request.url.startsWith('/sharing-api')) {
+      await sharingService.handle(request, response)
+      return
+    }
     const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname)
+    if (pathname === '/worker-status') {
+      response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' })
+        .end('<!doctype html><title>Worker lifecycle probe</title>')
+      return
+    }
     if (!pathname.startsWith(basePath)) {
       response.writeHead(404).end('Not found')
       return
@@ -194,6 +205,24 @@ try {
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
   serverListening = true
   const appURL = `http://127.0.0.1:${server.address().port}${basePath}`
+  if (process.argv.includes('--sharing')) {
+    const { sharingTestService } = await import('./sharing-browser.js')
+    sharingService = await sharingTestService()
+    root = join(temporary, 'sharing-build')
+    await new Promise((done, reject) => {
+      const build = spawn(process.execPath, [join(project, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', root], {
+        cwd: project, env: { ...process.env, VITE_SHARING_API_URL: new URL('/sharing-api', appURL).href },
+        windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      let output = ''
+      build.stdout.on('data', chunk => { output += chunk })
+      build.stderr.on('data', chunk => { output += chunk })
+      build.once('error', reject)
+      build.once('exit', code => code === 0 ? done() : reject(new Error(output)))
+    })
+    await prepareOffline(root, join(project, 'public', 'sw.js'))
+    originalRoot = root
+  }
   const endpoint = await new Promise((resolveEndpoint, reject) => {
     browser = spawn(executable, firefox ? [
       '--headless', '-no-remote', '-profile', join(temporary, 'profile'), '--remote-debugging-port', '0', 'about:blank',
@@ -231,6 +260,17 @@ try {
   assert.equal(await evaluate(page, 'navigator.serviceWorker.controller.scriptURL'), `${appURL}sw.js`)
   assert.equal(await evaluate(page, '(async () => (await navigator.serviceWorker.getRegistration()).scope)()'), appURL)
   console.log('PASS: production app installs its worker and confirms the full cache')
+
+  if (sharingService) {
+    const { runSharingAcceptance } = await import('./sharing-browser.js')
+    await runSharingAcceptance({
+      evaluate: expression => evaluate(page, expression),
+      navigate: url => command('Page.navigate', { url }, page.sessionId),
+      reload: () => command('Page.reload', {}, page.sessionId),
+      rename: (from, to) => rename(page, from, to),
+    }, sharingService)
+    await ready(page)
+  }
 
   if (process.argv.includes('--acceptance')) {
     let held = false
@@ -295,7 +335,7 @@ try {
   console.log('PASS: an incomplete update fails without replacing the working offline version')
 
   const updated = join(temporary, 'updated-build')
-  await cp(join(project, 'dist'), updated, { recursive: true })
+  await cp(originalRoot, updated, { recursive: true })
   await writeFile(join(updated, 'index.html'), (await readFile(join(updated, 'index.html'), 'utf8')).replace(/<title>.*?<\/title>/, '<title>Time2Plan offline update test</title>'))
   await prepareOffline(updated, join(project, 'public', 'sw.js'))
   root = updated
@@ -303,13 +343,28 @@ try {
   await until(() => evaluate(page, 'document.body.textContent.includes("An app update is ready")'), 'waiting-update notice')
   assert.ok(await evaluate(page, 'document.body.textContent.includes("Offline browser check")'))
   await command('Target.closeTarget', { targetId: page.targetId })
-  // Allow the browser to finish removing the closed worker client before reopening.
-  await new Promise(done => setTimeout(done, 300))
+  // Observe activation from outside the app's scope. Reopening too soon can create
+  // another old-version client and keep the update waiting indefinitely.
+  const probe = await pageAt(new URL('/worker-status', appURL).href)
+  await until(() => evaluate(probe, `(async()=>{
+    const registration=await navigator.serviceWorker.getRegistration(${JSON.stringify(appURL)});
+    return registration?.active?.state==='activated' && !registration.waiting && !registration.installing;
+  })()`), 'worker activation after the last app tab closes')
+  await command('Target.closeTarget', { targetId: probe.targetId })
   page = await pageAt(appURL)
   await ready(page)
   await command('Page.reload', {}, page.sessionId)
   await ready(page)
-  await until(() => evaluate(page, 'document.title === "Time2Plan offline update test"'), 'updated application HTML')
+  try {
+    await until(() => evaluate(page, 'document.title === "Time2Plan offline update test"'), 'updated application HTML')
+  } catch (error) {
+    const state = await evaluate(page, `(async()=>{
+      const r=await navigator.serviceWorker.getRegistration();
+      return {title:document.title, location:location.href, active:r.active?.state, waiting:r.waiting?.state,
+        clients:await (await navigator.serviceWorker.ready).active.scriptURL, caches:await caches.keys()};
+    })()`)
+    throw new Error(`${error.message}: ${JSON.stringify(state)}`, { cause: error })
+  }
   console.log('PASS: a complete update waits safely, activates after closing the tab, and retains calendar records')
 
   server.closeAllConnections()
@@ -352,6 +407,7 @@ try {
   console.log('PASS: backup export, validated replacement import, and reload persistence work offline')
 } finally {
   if (serverListening) { server.closeAllConnections(); await new Promise((done) => server.close(done)) }
+  sharingService?.close()
   if (socket?.readyState === WebSocket.OPEN) {
     await command('Browser.close').catch(() => undefined)
     socket.close()
